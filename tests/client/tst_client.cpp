@@ -368,17 +368,19 @@ private slots:
         QCOMPARE(gs.predictedEffects(), 3);
         gs.advanceFrames(500);
         Game ref(777), noFx(777);
+        bool holdLockedAt1100 = false;
         for (int f = 0; f < 1500; ++f) {
             if (f == 900) ref.applyEffect(mk(EffectKind::GravityUp, 900));
             if (f == 1000) ref.applyEffect(mk(EffectKind::GravityDown, 1000));
             if (f == 1010) ref.applyEffect(mk(EffectKind::HoldLock, 1010));
+            if (f == 1100) holdLockedAt1100 = ref.holdLocked() && !noFx.holdLocked();
             ref.step(0); noFx.step(0);
         }
         QCOMPARE(gs.frameCount(), 1500);
         QCOMPARE(gs.stateBytesForTest(0), QByteArray(reinterpret_cast<const char*>(ref.stateBytes().data()), qsizetype(ref.stateBytes().size())));
         // the effects really changed the simulation (gravity counters / effect table), or this test proves nothing
         QVERIFY(ref.stateBytes() != noFx.stateBytes());
-        QVERIFY(ref.holdLocked() && !noFx.holdLocked());
+        QVERIFY(holdLockedAt1100);
         P::Snap sn; sn.matchId = "m1"; sn.frame = 1500;
         P::SnapPlayer sp; sp.playerId = "me";
         sp.board = QByteArray(reinterpret_cast<const char*>(ref.board().data()), kCols * kRows);
@@ -651,10 +653,10 @@ private slots:
         QCOMPARE(spy.count(), 4);
         // online authoritative rendering: a snap that lowers my stack below the danger rows stops the loop
         NetClient net; GameSession on; on.setNet(&net);
-        P::MatchFound mf; mf.matchId = "m9"; mf.seed = 1; mf.teamSize = 1; mf.youId = "me"; mf.resume = true;
+        P::MatchFound mf; mf.matchId = "m9"; mf.seed = 1; mf.teamSize = 1; mf.youId = "me";
         mf.players = {{"me", "Me", 0, 0}, {"op", "Op", 1, 0}};
         net.injectMessage(QString::fromUtf8(P::toBytes(P::matchFound(mf))));
-        QVERIFY(on.running()); QVERIFY(on.authoritative());
+        QVERIFY(on.running()); on.advanceFrames(40);
         auto snapRows = [&](int rows, qint64 frame) {
             P::Snap sn; sn.matchId = "m9"; sn.frame = frame;
             P::SnapPlayer sp; sp.playerId = "me"; sp.alive = true;
@@ -663,7 +665,8 @@ private slots:
             sn.players = {sp};
             net.injectMessage(QString::fromUtf8(P::toBytes(P::snap(sn))));
         };
-        snapRows(PlayerView::kDangerRows, 10); QVERIFY(on.dangerLoop());
+        snapRows(PlayerView::kDangerRows, 10);   // differs from the prediction -> authoritative, field drawn from snaps
+        QVERIFY(on.authoritative()); QVERIFY(on.dangerLoop());
         snapRows(PlayerView::kDangerRows - 1, 20); QVERIFY(!on.dangerLoop());   // dropped below
         snapRows(PlayerView::kDangerRows + 2, 30); QVERIFY(on.dangerLoop());
         on.quit(); QVERIFY(!on.dangerLoop());

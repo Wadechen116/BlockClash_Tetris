@@ -944,7 +944,7 @@ private slots:
         Config c;
         c.tlsCert = certPath;
         c.tlsKey = keyPath;
-        c.tlsReloadPollSec = 1;
+        c.tlsReloadPollSec = 0;      // watcher only: proves file events are seen without polling
         c.tlsReloadDebounceMs = 100;
         c.port = 0;
         c.opsPort = freePort();
@@ -999,8 +999,9 @@ private slots:
         QCOMPARE(r->reloads(), quint64(0));
         QCOMPARE(peerOfNewConnection(), oldLeaf);   // old pair still served
         QVERIFY(server->metricsText().contains("blockclash_tls_reload_failures_total 3"));
-        // the periodic check does not re-count the same broken content
-        QTest::qWait(2500);
+        // a file event with the same broken content is not re-counted
+        install("test_only_expired_cert.pem", "test_only_expired_key.pem");
+        QTest::qWait(1500);
         QCOMPARE(r->failures(), quint64(3));
 
         // 4. good pair, picked up by the watcher/poll without any trigger
@@ -1033,6 +1034,7 @@ private slots:
         QVERIFY(resp.contains(r->fingerprint().toUtf8()));
         QCOMPARE(r->reloads(), quint64(2));
         QCOMPARE(peerOfNewConnection(), newLeaf);
+        server.reset();   // stop watching before the temporary directory goes away
     }
 };
 

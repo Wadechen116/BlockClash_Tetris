@@ -178,6 +178,11 @@ core/ (純 C++17 決定性遊戲核心，三端共用)        backend/ (NestJS�
 | LUFS／dBTP | Loudness Units relative to Full Scale／decibels True Peak |
 | CI | Continuous Integration，持續整合 |
 | ASan／UBSan | AddressSanitizer／UndefinedBehaviorSanitizer，記憶體與未定義行為檢查 |
+| Hot reload | 熱重載，不重啟行程即換用新設定或憑證 |
+| Tick slip | 落後超過追趕上限時放棄的 tick（排程整體往後移，不快轉） |
+| Power throttling | Windows 電源節流（EcoQoS，Efficiency Quality of Service），可能忽略計時器解析度要求 |
+| Sticky routing | 黏著路由，同一對局的連線總是送到同一個實例 |
+| Fencing token | 防護權杖，租約每次換主遞增，舊主的請求會被拒絕 |
 
 ## 8. 第一輪改進成果（2026-12-02 下午）
 客戶端程式碼已凍結（各檔 sha256 見 `docs/review/client-freeze-20261202.txt`），`build_win.bat` 在 `BC_WERROR=ON` 下 6/6 通過。Codex 在獨立建置目錄 `build-codex-win` 的先前一輪回歸也是 6/6 通過；凍結後的最終驗證仍在進行。
@@ -279,3 +284,42 @@ core/ (純 C++17 決定性遊戲核心，三端共用)        backend/ (NestJS�
 - **原因**：Layout 以 `anchors.centerIn` 置中，而父面板高度又綁定 Layout 的 implicitHeight（＋邊距）。rearrange 改 implicitSize → 面板高度變 → centerIn 移動 Layout → geometryChange 觸發再次 rearrange，Qt 6.5 於第三層中止並警告。
 - **修正**：改用固定偏移 `x/y = 邊距/2`（面板高＝implicitHeight＋邊距，故與置中位置完全相同），位置不再隨面板尺寸變動，迴圈斷開。
 - **驗證**：選單、單人、設定、商店、結算（sprint autopilot）、團隊示範（--demo=5）、zh_TW/ru/th、直式 1080x2340、確認對話框（暫時掛鉤截圖，已移除）警告皆 0；修正前後截圖逐像素比對。
+
+## 2026-12-02 P2P 與驗證器一致、擴充欄位文件、音效階梯與危險循環、線上效果預測（I-10／I-19／I-22／I-26／I-28）
+- **I-10（P2P 與重播驗證器一致）**：新增 `bc_p2p_parity_tests`，把 server 的 `MatchSim.cpp`／`GarbageRouter.cpp`／`Common.cpp` 原封不動編進測試，逐幀重播用戶端自己產生的結算紀錄列並比對 stateBytes。第一次執行在第 0 幀就不同：用戶端道具表用了 core 完整 7 項，驗證器（bc-rules-1）只有 id 1..3，而道具表屬於 stateBytes。另外修正：雙人幀改成 MatchSim 的順序（canReceive 先取樣、依索引 step、攻擊立即路由，所以 0 號的垃圾行會在 1 號同幀 step 前送達）；道具使用與效果種子改用對局幀；有票證時兩邊盤面用 core 預設 Settings（驗證器不知道 DAS／ARR，這兩個值也不在簽章紀錄中）；結算紀錄只寫入 core 接受的道具使用（被冷卻拒絕的使用若寫入，驗證器會判 invalid_item_use）。刪除未使用的舊 `GameSession::holeSeed`。速度與安全：每幀多一次 vector<bool>（2 個元素），可忽略。
+- **I-26（finalStateHash 向量）**：V1（只測封裝）、V2（固定 120 幀）、V3（完整 CPU 對戰）三組向量寫入 docs/PROTOCOL.md，並由測試固定；hash 由測試內以 QCryptographicHash 獨立重算。
+- **I-22（擴充欄位）**：docs/PROTOCOL.md 新增「P2P 直連擴充欄位」，逐欄依程式碼寫明格式（seed 可為字串或非負整數、das／arr 0..60、kx／spk canonical base64url、p2p_auth 為標準 Base64、封裝訊框的 nonce／AAD（Additional Authenticated Data，附加驗證資料）、p2p_hash 的 crc 定義）。`p2pWireExtensionFields` 以手寫對端（不使用 P2PSession）與真實主機完成握手並逐項檢查。
+- **I-28（音效）**：連擊依次數播放 `sfx.combo1..8`（上限夾在 8）。`sfx.danger` 是循環音效：AudioManager 依 manifest 的 `loop` 記下循環 id，`setLooping(id, on)` 是冪等的（重複開啟仍只有一個實例），一次性 `play()` 播放循環 id 會被拒絕；重新載入時已開啟的循環會重啟。GameSession `dangerLoop` = 運行中、未暫停、自己的堆疊達到 `PlayerView::kDangerRows`，Main.qml 綁定到 `audio.dangerLoop`。
+- **I-19（線上效果預測）**：用戶端本來就有本地預測。作用於自己的 `effect` 會在伺服器公布的幀（step 之前，與 MatchRoom::tickOnce→MatchSim::useItem 相同）套到預測；若已經模擬過該幀，就從 confirmed 回溯重播（與垃圾行共用 `replayPrediction()`）。線上訊息沒有 itemId／magnitude／stack，所以這些值取自 core 表，並要求持續時間（以及商店規則）一致。instant_garbage 需要伺服器的玩家索引才能算洞位種子，因此改為權威渲染。protocol `effect` 新增必填的 `lines`、`rejected`（伺服器原本就會送）。
+- **新發現（I-31）**：線上垃圾行對「索引小於攻擊者」的接收者會差 1 幀，見 ISSUES。
+- **名詞**：stateBytes（狀態位元組，canonical serialization 標準序列化）、lockstep（鎖步同步）、rollback（回溯重播）、AAD（Additional Authenticated Data，附加驗證資料）。
+
+## 2026-12-02 server：TLS 憑證熱重載（I-11）、tick 延遲（I-9）、水平擴展設計（I-15）
+- **TLS 熱重載（hot reload）**：新增 `server/src/TlsReload.*`。
+  - 觸發：QFileSystemWatcher 監看憑證／金鑰檔與所在目錄（每次事件後重新加入，支援「寫暫存檔＋rename」的原子替換），debounce `tls-reload-debounce-ms`（預設 1000）；週期內容檢查 `tls-reload-poll-sec`（預設 60，0 關閉）；POSIX 的 SIGHUP；ops 埠 `POST /internal/v1/tls/reload`（與 replay verify 相同的 bearer 權杖，回 200／422 JSON）。SIGHUP 與 ops 為強制重載。
+  - 換用前驗證：檔案 ≤1 MiB 可讀、PEM 解析、金鑰演算法與憑證公鑰相同且長度一致、目前時間在有效期間內、未列入黑名單，最後在 127.0.0.1 臨時埠以新憑證做一次真實 TLS 握手，必須出示同一張葉憑證（leaf certificate）——同演算法但不成對的金鑰只有這一步能抓到。啟動時也走同一套驗證（含握手），過期或不成對的設定直接拒絕啟動。
+  - 套用：只呼叫 `QSslServer::setSslConfiguration`，它在接受新連線時才讀取，已建立的連線保留原工作階段。
+  - 失敗：保留舊憑證，記錄 `tls_reload_failed {reason, error, kept}`，`blockclash_tls_reload_failures_total` +1；相同的錯誤內容不會被週期檢查或檔案事件重複計數（強制觸發一定重試）。成功記錄 `tls_reload_ok {reason, fingerprint, previous, notAfter}`。新增指標 `blockclash_tls_reloads_total`、`blockclash_tls_cert_not_after_seconds`。
+  - 理由（速度與安全）：驗證在事件迴圈上非同步進行（握手數毫秒），不阻塞對局；任何一步失敗都不會換掉可用的憑證。
+  - 測試 `tst_server_integration::tlsHotReload`（只開監看、不開輪詢）：RSA 憑證＋EC 金鑰、EC 憑證＋另一把 EC 金鑰（握手探測拒絕）、過期憑證三種都被拒且新連線仍拿到舊憑證、失敗計數 3 且重放同一壞內容不再增加；換上新 EC 憑證後由檔案事件自動套用，新連線拿到新憑證，舊連線仍是舊憑證且 ping/pong 正常；ops 端點無權杖 401、有權杖 200。測試憑證放在 `tests/server/data/test_only_{reload,expired}_*.pem`、`test_only_other_ec_key.pem`（說明見同目錄 README.txt）。
+- **tick 延遲（I-9）**：
+  - 改前（既有程式已有 PreciseTimer、timeBeginPeriod(1)、絕對截止時間與追趕上限）：每場對局一個 4 ms 輪詢計時器，100 場 = 每秒約 25 000 次喚醒。
+  - 試過「每場對局單發計時器、重新排到下一個截止時間」：更差（p50 8.5–10 ms、slip 1333–2058），推測是 Windows 上每次重新註冊計時器的成本，已放棄。
+  - 採用：同一執行緒所有對局共用一個重複觸發的 1 ms PreciseTimer（`RoomDriver`，MatchRoom.cpp），逐一呼叫各對局的 `onTimer`；各對局仍以自己的 QElapsedTimer 計算 tick k 的截止時間 k/60 秒，共用計時器只影響「多快發現」到期，不影響 tick 數。另在 Windows 以 `SetProcessInformation(ProcessPowerThrottling)` 關閉執行速度節流與「忽略計時器解析度」，並在結束時呼叫 `timeEndPeriod(1)`。
+  - 量測（本機 Windows 11，server `--dev --nest-mock`，`blockclash-stress --connections 1000 --queue 200 --duration 40 --ramp 200`，tick 延遲取自 `/metrics` 的 `blockclash_tick_lag_seconds` 直方圖線性內插）：
+
+    | 版本 | 次 | p50 | p95 | p99 | slip | ticks |
+    |---|---|---|---|---|---|---|
+    | 改前 | 1 | 6.97 ms | 27.33 ms | 61.84 ms | 271 | 94 486 |
+    | 改前 | 2 | 5.76 ms | 25.15 ms | 67.26 ms | 241 | 57 223 |
+    | 共用計時器 | 1 | 0.61 ms | 4.11 ms | 28.00 ms | 0 | 75 112 |
+    | 共用計時器 | 2 | 4.57 ms | 15.71 ms | 35.46 ms | 21 | 93 436 |
+    | ＋關閉電源節流 | 1 | 0.61 ms | 5.62 ms | 32.35 ms | 0 | 56 641 |
+    | ＋關閉電源節流 | 2 | 0.59 ms | 3.85 ms | 31.90 ms | 52 | 82 774 |
+    | ＋關閉電源節流 | 3 | 0.59 ms | 5.28 ms | 33.16 ms | 34 | 55 969 |
+
+    （ticks 總數依各局何時結束而不同，壓測客戶端的輸入使棋盤填滿後結束。）剩下的 p99 約 32 ms 與少量 slip 出現在連線建立高峰，此時事件迴圈忙於 TLS／WebSocket 握手（壓測顯示 connect p50 約 3 秒、部分 hello 約 10 秒，改前就存在，與 I-8 同源），不是計時器造成。
+  - 決定性：tick 數只由各對局自己的時鐘決定；新增單元測試 `sharedDriverTickCountExact`（3 場不同相位的對局，ticks＋slip 落在 floor(經過時間×60) 的範圍內、frame 等於 ticks、刪除一場不影響其他場）。
+- **水平擴展（I-15）**：只寫設計 `server/docs/SCALING.md`（gateway／worker／matchmaker 角色、佇列持有者三方案比較、matchId → worker 黏著路由、presence 合併、故障處理與 fencing token、協定與 backend 需改之處），第 8 節列出 7 項待決事項。
+- **回歸**：`build-claude-server-win`（BC_WERROR=ON）建置無警告，ctest 8/8 通過（含 tst_server_units、tst_server_integration）。
+

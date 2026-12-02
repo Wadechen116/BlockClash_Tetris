@@ -52,3 +52,5 @@ Sha256::Digest d = Sha256::hash(game.stateBytes());   // blockclash/Sha256.h
 ## 參考測試
 
 `tests/core/core_tests.cpp` 的 `sha256_state_bytes` 測試：SHA-256（Secure Hash Algorithm 256-bit）NIST（National Institute of Standards and Technology）測試向量（空字串、`"abc"`、448 位元與 896 位元訊息、一百萬個 `'a'`），以及 `stateBytes()` 的標頭、決定性（determinism）、複製一致性與狀態敏感度。
+
+P2P 結算的 `finalStateHash`（兩個盤面 stateBytes 的封裝雜湊）與固定跨語言向量 V1／V2／V3 見 docs/PROTOCOL.md「P2P finalStateHash 跨語言測試向量」，由 `tests/client/tst_p2p_parity.cpp` 守護。
