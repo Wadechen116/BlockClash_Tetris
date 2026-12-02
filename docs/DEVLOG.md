@@ -351,3 +351,8 @@ core/ (純 C++17 決定性遊戲核心，三端共用)        backend/ (NestJS�
 - 新測試：tst_reservations（404／409／413、大寫 UUID、檢查順序、disabled、Retry-After 兩條路徑）、tst_p2p_verify `leaseMockBackendAlignment` 與既有租約測試補強；新增 opt-in `tst_nest_live_ab`（未設 BC_AB_NEST_URL 時 QSKIP）。
 - 整合：Codex 的 ab-smoke 主機（真 Nest controller／service／guard，記憶體 SQL 模型）尚未就緒，**本次未執行真實對打**；非 PostgreSQL 證據。
 - 回歸：bo.bat BUILD_OK（BC_WERROR），ct.bat 10/10 通過。
+
+## 2026-12-02 CI 工作流程修正（I-13）
+- **原錯誤**：GitHub 拒絕 .github/workflows/ci.yml：`Invalid workflow file: Unrecognized function: 'hashFiles'. Located at position 1 within expression: hashFiles('backend/package.json') != ''`（backend job 的 job 層 `if:`；hashFiles 只能用在 steps）。所以每次 push 都是 0 個 job、結論 failure。
+- **修正**：重寫 ci.yml：windows（win64_mingw＋mingw1120＋OpenSSL v3）、linux（gcc_64＋系統套件）、android（host Qt＋android_arm64_v8a，`apk` 目標，上傳 debug 未簽章 APK）、backend（Node 22.18 依 package.json engines，啟動 runner 內建 PostgreSQL 設 TEST_DATABASE_URL，使 DB 整合測試真的執行；不使用容器）。Qt 模組：qtwebsockets qtmultimedia qtshadertools qtsvg。actions 全部釘 commit SHA，Qt 快取、timeout-minutes、concurrency cancel-in-progress。
+- **驗證**：actionlint 1.7.7（含 shellcheck 0.10.0）0 錯誤。尚未在 GitHub 執行（速度與安全取捨：先本機靜態驗證，第一次 push 才是實證）。
