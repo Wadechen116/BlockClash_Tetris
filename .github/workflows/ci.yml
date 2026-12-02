@@ -36,26 +36,26 @@ jobs:
           target: desktop
           arch: win64_mingw
           modules: ${{ env.QT_MODULES }}
-          tools: tools_mingw1120,qt.tools.win64_mingw1120 tools_opensslv3_x64
+          tools: tools_mingw1310,qt.tools.win64_mingw1310 tools_opensslv3_x64
           cache: true
       - name: Configure
         shell: pwsh
         run: |
-          $env:PATH = "$env:IQTA_TOOLS\mingw1120_64\bin;$env:QT_ROOT_DIR\bin;$env:PATH"
+          $env:PATH = "$env:IQTA_TOOLS\mingw1310_64\bin;$env:QT_ROOT_DIR\bin;$env:PATH"
           cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=RelWithDebInfo `
             "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" `
             -DBC_BUILD_CLIENT=ON -DBC_BUILD_SERVER=ON -DBC_BUILD_TESTS=ON -DBC_WERROR=ON
       - name: Build
         shell: pwsh
         run: |
-          $env:PATH = "$env:IQTA_TOOLS\mingw1120_64\bin;$env:QT_ROOT_DIR\bin;$env:PATH"
+          $env:PATH = "$env:IQTA_TOOLS\mingw1310_64\bin;$env:QT_ROOT_DIR\bin;$env:PATH"
           cmake --build build
       - name: Test
         shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          $env:PATH = "$env:IQTA_TOOLS\mingw1120_64\bin;$env:IQTA_TOOLS\OpenSSLv3\Win_x64\bin;$env:QT_ROOT_DIR\bin;$env:PATH"
+          $env:PATH = "$env:IQTA_TOOLS\mingw1310_64\bin;$env:IQTA_TOOLS\OpenSSLv3\Win_x64\bin;$env:QT_ROOT_DIR\bin;$env:PATH"
           ctest --test-dir build --output-on-failure
 
   linux:
@@ -104,11 +104,20 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      # Dedicated SDK root holding only the pinned packages. Qt 6.5's androiddeployqt picks the NEWEST
+      # platform and build-tools found under the SDK root; on the runner's preinstalled SDK that is
+      # android-36 / 36.x, whose android.jar the AGP 7.4.1 aapt2 cannot load ("RES_TABLE_TYPE_TYPE entry
+      # offsets overlap actual entry data" -> ":processDebugResources" fails -> androiddeployqt exit 14).
       - name: Android SDK packages
         run: |
-          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install \
-            "ndk;${NDK_VERSION}" "platforms;android-33" "build-tools;33.0.2" > /dev/null
-          echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          sdk="$RUNNER_TEMP/android-sdk"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" --install \
+            "ndk;${NDK_VERSION}" "platforms;android-33" "build-tools;33.0.2" "platform-tools" > /dev/null
+          {
+            echo "ANDROID_SDK_ROOT=$sdk"
+            echo "ANDROID_HOME=$sdk"
+            echo "ANDROID_NDK_ROOT=$sdk/ndk/${NDK_VERSION}"
+          } >> "$GITHUB_ENV"
       # Host Qt (with the same modules: qsb, lrelease, moc tools) for cross-compiling.
       - name: Install host Qt
         uses: jurplel/install-qt-action@d325aaf2a8baeeda41ad0b5d39f84a6af9bcf005 # v4.3.0

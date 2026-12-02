@@ -9,6 +9,9 @@ qt_add_executable(BlockClash src/main.cpp)
 qt_add_qml_module(BlockClash
   URI BlockClash
   VERSION 1.0
+  # The module dir must not be <build>/client/BlockClash: on case-sensitive Linux/macOS that is the executable path
+  # ("ld: cannot open output file client/BlockClash: Is a directory"). The module is loaded from qrc (:/qt/qml).
+  OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/qml/BlockClash
   QML_FILES
     qml/Main.qml
     qml/Theme.qml
