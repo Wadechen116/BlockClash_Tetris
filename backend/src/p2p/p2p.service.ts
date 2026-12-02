@@ -191,7 +191,7 @@ export class P2pService implements OnModuleInit, OnModuleDestroy {
       await sql.query('INSERT INTO p2p_tickets(match_id,player_id,request_id,request,ticket_id,signed_ticket,response) VALUES($1,$2,$3,$4::jsonb,$5,$6::jsonb,$7::jsonb)',
         [matchId, playerId, request.requestId, JSON.stringify(request), ticket.ticketId, JSON.stringify(ticket), JSON.stringify(response)]);
       for (const item of request.items) await sql.query('INSERT INTO p2p_reservations(match_id,player_id,slot,sku,uses) VALUES($1,$2,$3,$4,$5)', [matchId, playerId, item.slot, item.sku, item.uses]);
-      await sql.query("UPDATE p2p_matches SET state=$2,start_deadline=LEAST(COALESCE(start_deadline,to_timestamp($3)),to_timestamp($3)),ready_at=CASE WHEN $2='ready' THEN now() ELSE ready_at END WHERE match_id=$1", [matchId, state, expiresAt]);
+      await sql.query("UPDATE p2p_matches SET state=$2::varchar,start_deadline=LEAST(COALESCE(start_deadline,to_timestamp($3)),to_timestamp($3)),ready_at=CASE WHEN $2::varchar='ready' THEN now() ELSE ready_at END WHERE match_id=$1", [matchId, state, expiresAt]);
       return response;
     });
   }
