@@ -85,6 +85,14 @@ QString HttpNestClient::clientAddressHeader(const QString& peerIp) {
 
 void HttpNestClient::request(const QByteArray& verb, const QString& path, const QJsonObject* body, Auth auth,
                              const QString& playerToken, const QString& clientIp, bool gatewayHeaders, NestCallback cb) {
+    const QByteArray payload = body ? QJsonDocument(*body).toJson(QJsonDocument::Compact) : QByteArray();
+    requestRaw(verb, path, body ? &payload : nullptr, auth, playerToken, clientIp, gatewayHeaders, kDefaultMaxResponseBytes,
+               std::move(cb));
+}
+
+void HttpNestClient::requestRaw(const QByteArray& verb, const QString& path, const QByteArray* payload, Auth auth,
+                                const QString& playerToken, const QString& clientIp, bool gatewayHeaders,
+                                qint64 maxResponseBytes, NestCallback cb) {
     QUrl url(base_);
     url.setPath(path);   // base_ is an origin; path always starts with /v1 or /internal/v1
     QNetworkRequest req(url);
@@ -96,21 +104,38 @@ void HttpNestClient::request(const QByteArray& verb, const QString& path, const 
         if (!ip.isEmpty()) req.setRawHeader("x-tetris-client-address", ip.toLatin1());
     }
     req.setRawHeader("Accept", "application/json");
-    if (body) req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    if (payload) req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     req.setTransferTimeout(timeoutMs_);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     req.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
-    const QByteArray payload = body ? QJsonDocument(*body).toJson(QJsonDocument::Compact) : QByteArray();
-    QNetworkReply* reply = body ? nam_->sendCustomRequest(req, verb, payload) : nam_->sendCustomRequest(req, verb);
+    QNetworkReply* reply = payload ? nam_->sendCustomRequest(req, verb, *payload) : nam_->sendCustomRequest(req, verb);
     QString route = path;
     if (path == QLatin1String("/v1/purchases")) route = QStringLiteral("purchase");
-    connect(reply, &QNetworkReply::finished, this, [reply, cb, path, route]() {
+    auto oversize = std::make_shared<bool>(false);
+    connect(reply, &QNetworkReply::downloadProgress, reply, [reply, oversize, maxResponseBytes](qint64 received, qint64 total) {
+        if (*oversize) return;
+        if (received > maxResponseBytes || total > maxResponseBytes) { *oversize = true; reply->abort(); }
+    });
+    connect(reply, &QNetworkReply::finished, this, [reply, cb, path, route, oversize, maxResponseBytes]() {
         reply->deleteLater();
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const QByteArray data = reply->isOpen() ? reply->read(4 << 20) : QByteArray();   // bounded (P2P transcripts are <= 2 MiB)
+        const QByteArray data = reply->isOpen() ? reply->read(maxResponseBytes + 1) : QByteArray();
+        if (*oversize || data.size() > maxResponseBytes || reply->bytesAvailable() > 0) {
+            // explicit rejection, never a truncated parse (P2P_VERIFIER_LEASE_V1 "Common rules")
+            NestResult r;
+            r.httpStatus = status;
+            r.error = QStringLiteral("upstream_unavailable");
+            r.upstreamCode = QStringLiteral("response_too_large");
+            logWarn("nest_response_too_large", {{QStringLiteral("path"), path}, {QStringLiteral("capBytes"), maxResponseBytes}});
+            cb(r);
+            return;
+        }
         // HTTP-level errors (4xx/5xx) are reported by Qt as errors too; only transport failures matter here.
         const bool transportOk = status != 0 && (reply->error() == QNetworkReply::NoError || status >= 300);
         NestResult r = nestResultFromHttp(status, transportOk, data, route);
+        bool raOk = false;
+        const int ra = reply->rawHeader("Retry-After").trimmed().toInt(&raOk);
+        if (raOk && ra >= 0) r.retryAfterSec = ra;
         if (r.error == QLatin1String("upstream_unavailable"))
             logWarn("nest_error", {{QStringLiteral("path"), path}, {QStringLiteral("status"), status},
                                    {QStringLiteral("code"), r.upstreamCode},
@@ -160,6 +185,39 @@ void HttpNestClient::p2pReject(const QString& matchId, const QString& reason, Ne
 
 void HttpNestClient::presenceHeartbeat(const QJsonObject& body, NestCallback cb) {
     request("POST", QStringLiteral("/internal/v1/presence/heartbeat"), &body, Auth::Internal, {}, {}, false, std::move(cb));
+}
+
+void HttpNestClient::reserveMatch(const QJsonObject& body, NestCallback cb) {
+    request("POST", QStringLiteral("/internal/v1/matches/reserve"), &body, Auth::Internal, {}, {}, false, std::move(cb));
+}
+void HttpNestClient::commitMatch(const QByteArray& body, NestCallback cb) {
+    requestRaw("POST", QStringLiteral("/internal/v1/matches/commit"), &body, Auth::Internal, {}, {}, false,
+               kDefaultMaxResponseBytes, std::move(cb));
+}
+void HttpNestClient::releaseMatch(const QJsonObject& body, NestCallback cb) {
+    request("POST", QStringLiteral("/internal/v1/matches/release"), &body, Auth::Internal, {}, {}, false, std::move(cb));
+}
+void HttpNestClient::getReservation(const QString& matchId, NestCallback cb) {
+    // matchId is a validated lowercase UUID (no path metacharacters)
+    request("GET", QStringLiteral("/internal/v1/matches/%1/reservation").arg(matchId), nullptr, Auth::Internal, {}, {}, false,
+            std::move(cb));
+}
+void HttpNestClient::p2pClaim(const QJsonObject& body, NestCallback cb) {
+    const QByteArray payload = QJsonDocument(body).toJson(QJsonDocument::Compact);
+    requestRaw("POST", QStringLiteral("/internal/v1/p2p/verifications/claim"), &payload, Auth::Internal, {}, {}, false,
+               kP2pClaimMaxResponseBytes, std::move(cb));
+}
+void HttpNestClient::p2pRenew(const QJsonObject& body, NestCallback cb) {
+    request("POST", QStringLiteral("/internal/v1/p2p/verifications/renew"), &body, Auth::Internal, {}, {}, false, std::move(cb));
+}
+void HttpNestClient::p2pRelinquish(const QJsonObject& body, NestCallback cb) {
+    request("POST", QStringLiteral("/internal/v1/p2p/verifications/relinquish"), &body, Auth::Internal, {}, {}, false, std::move(cb));
+}
+void HttpNestClient::p2pVerificationStats(NestCallback cb) {
+    request("GET", QStringLiteral("/internal/v1/p2p/verifications/stats"), nullptr, Auth::Internal, {}, {}, false, std::move(cb));
+}
+void HttpNestClient::p2pRejectClaimed(const QJsonObject& body, NestCallback cb) {
+    request("POST", QStringLiteral("/internal/v1/p2p/reject"), &body, Auth::Internal, {}, {}, false, std::move(cb));
 }
 
 // ---------------- in-memory backend ----------------
@@ -361,6 +419,7 @@ void MockNestClient::consumeItem(const ItemConsumeRequest& rq, NestCallback cb) 
     if (!isValidUuid(rq.playerId) || !isValidUuid(rq.targetId) || !isValidPurchaseId(rq.useId) || !isValidPurchaseId(rq.matchId))
         return fail(std::move(cb), 400, "invalid_request", "Invalid player ID.", {});
     if (!acc_.count(rq.playerId)) return fail(std::move(cb), 404, "player_not_found", "Player does not exist.", {});
+    if (reservations.count(rq.matchId)) return fail(std::move(cb), 409, "reservation_required", "Match uses an online reservation.", {});
     const QString key = rq.playerId + QLatin1Char('\n') + rq.useId;
     auto u = uses_.find(key);
     if (u != uses_.end()) {
@@ -402,6 +461,7 @@ void MockNestClient::settleMatch(const QJsonObject& body, NestCallback cb) {
                                    {QStringLiteral("mmrDelta"), 0}});
     }
     const QJsonObject canonBody{{QStringLiteral("matchId"), matchId}, {QStringLiteral("results"), canon}};
+    if (reservations.count(matchId)) return fail(std::move(cb), 409, "reservation_required", "Match uses an online reservation.", {});
     auto prior = settlements.find(matchId);
     if (prior != settlements.end()) {
         if (prior->second != canonBody)
@@ -424,6 +484,7 @@ void MockNestClient::p2pVerifications(NestCallback cb) {
 
 void MockNestClient::p2pVerified(const QJsonObject& body, NestCallback cb) {
     p2pVerdicts.push_back(QJsonObject{{QStringLiteral("verified"), body}});
+    if (p2pLeaseMode) return leaseFinalize(body, false, std::move(cb));
     if (!p2pQueue.empty()) p2pQueue.erase(p2pQueue.begin());
     reply(std::move(cb), 200, QJsonObject{{QStringLiteral("matchId"), body.value(QStringLiteral("matchId"))},
                                           {QStringLiteral("state"), QStringLiteral("settled")},
@@ -434,6 +495,7 @@ void MockNestClient::p2pVerified(const QJsonObject& body, NestCallback cb) {
 void MockNestClient::p2pReject(const QString& matchId, const QString& reason, NestCallback cb) {
     p2pVerdicts.push_back(QJsonObject{{QStringLiteral("reject"), QJsonObject{{QStringLiteral("matchId"), matchId},
                                                                             {QStringLiteral("reason"), reason}}}});
+    if (p2pLeaseMode) return leaseFinalize(QJsonObject{{QStringLiteral("matchId"), matchId}, {QStringLiteral("reason"), reason}}, true, std::move(cb));
     if (!p2pQueue.empty()) p2pQueue.erase(p2pQueue.begin());
     reply(std::move(cb), 200, QJsonObject{{QStringLiteral("matchId"), matchId}, {QStringLiteral("state"), QStringLiteral("rejected")},
                                           {QStringLiteral("reason"), reason}, {QStringLiteral("results"), QJsonArray()}}, {});
@@ -499,6 +561,510 @@ void MockNestClient::presenceHeartbeat(const QJsonObject& body, NestCallback cb)
                           {QStringLiteral("idempotent"), false}};
     presence[serverId] = {seq, canonical, ack};
     reply(std::move(cb), 200, ack, {});
+}
+
+// ---------------- reservations (backend/ONLINE_RESERVATIONS_V1.md) ----------------
+// Strict state-machine mock of the not-yet-implemented routes: reserved -> settled|released|expired,
+// terminal states never reopen; exact replays return the stored response; a different normalized
+// payload is 409 idempotency_conflict. Used by tests only; the real backend is unverified.
+
+namespace {
+bool isLowerUuid(const QString& s) { return isValidUuid(s) && s == s.toLower(); }
+bool safeInt(const QJsonValue& v, qint64 lo, qint64 hi, qint64* out) {
+    if (!v.isDouble()) return false;
+    const double d = v.toDouble();
+    if (d < static_cast<double>(lo) || d > static_cast<double>(hi) || d != static_cast<double>(static_cast<qint64>(d))) return false;
+    *out = static_cast<qint64>(d);
+    return true;
+}
+bool exactKeys(const QJsonObject& o, QStringList want) {
+    QStringList k = o.keys();
+    k.sort();
+    want.sort();
+    return k == want;
+}
+QJsonObject errBody(const char* code, const char* msg) {
+    return QJsonObject{{QStringLiteral("error"), QJsonObject{{QStringLiteral("code"), QLatin1String(code)},
+                                                            {QStringLiteral("message"), QString::fromUtf8(msg)}}}};
+}
+QString ruleTarget(const QString& sku) {
+    for (const auto& v : MockNestClient::rulesDocument().value(QStringLiteral("items")).toArray())
+        if (v.toObject().value(QStringLiteral("sku")).toString() == sku) return v.toObject().value(QStringLiteral("target")).toString();
+    return {};
+}
+qint64 leaseBackoff(int attempt) { return std::min<qint64>(60, qint64(1) << std::min(std::max(attempt - 1, 0), 6)); }
+}  // namespace
+
+qint64 MockNestClient::mockNowSec() const { return QDateTime::currentSecsSinceEpoch() + clockOffsetSec; }
+
+bool MockNestClient::hookTransient(NestCallback& cb, const QString& route) {
+    const bool resRoute = route == QLatin1String("reserve");   // the flag gates only NEW admission
+    const bool leaseRoute = route == QLatin1String("claim") || route == QLatin1String("renew") || route == QLatin1String("relinquish");
+    if ((resRoute && !reservationsEnabled) || (leaseRoute && !leasesEnabled)) {
+        const QJsonObject b = resRoute ? errBody("reservations_disabled", "Disabled.") : errBody("leases_disabled", "Disabled.");
+        const NestResult r = nestResultFromHttp(503, true, QJsonDocument(b).toJson(QJsonDocument::Compact), route);
+        QTimer::singleShot(replyDelayMs, this, [cb, r]() { cb(r); });
+        return true;
+    }
+    if (busyNext <= 0 && !failAll) return false;
+    if (busyNext > 0) --busyNext;
+    // A: transaction_busy (Retry-After: 1); B: verification_busy (coordination lock). Same request is retried.
+    const QJsonObject busy = resRoute || route == QLatin1String("commit") || route == QLatin1String("release") || route == QLatin1String("reservation")
+                                 ? errBody("transaction_busy", "Busy.") : errBody("verification_busy", "Busy.");
+    const NestResult r = nestResultFromHttp(503, true, QJsonDocument(busy).toJson(QJsonDocument::Compact), route);
+    NestResult rr = r;
+    rr.retryAfterSec = busy.value(QStringLiteral("error")).toObject().value(QStringLiteral("code")).toString() == QLatin1String("transaction_busy") ? 1 : -1;
+    QTimer::singleShot(replyDelayMs, this, [cb, rr]() { cb(rr); });
+    return true;
+}
+
+void MockNestClient::replyMaybeDropped(NestCallback cb, int status, const QJsonObject& body, const QString& route) {
+    if (dropNextReplies > 0) {   // the effect is committed but the worker never learns the outcome
+        --dropNextReplies;
+        const NestResult r = nestResultFromHttp(0, false, {}, route);
+        QTimer::singleShot(replyDelayMs, this, [cb, r]() { cb(r); });
+        return;
+    }
+    const NestResult r = nestResultFromHttp(status, true, QJsonDocument(body).toJson(QJsonDocument::Compact), route);
+    QTimer::singleShot(replyDelayMs, this, [cb, r]() { cb(r); });
+}
+
+void MockNestClient::expireIfDue(const QString& matchId) {
+    auto it = reservations.find(matchId);
+    if (it == reservations.end() || it->second.state != QLatin1String("reserved") || mockNowSec() < it->second.expiresAt) return;
+    Reservation& r = it->second;
+    for (const auto& pv : r.players)   // refund every allowance, no rewards
+        for (const auto& iv : pv.toObject().value(QStringLiteral("items")).toArray())
+            acc_[pv.toObject().value(QStringLiteral("playerId")).toString()].inv[iv.toObject().value(QStringLiteral("sku")).toString()] +=
+                iv.toObject().value(QStringLiteral("uses")).toInteger();
+    r.state = QStringLiteral("expired");
+    r.terminal = QJsonObject{{QStringLiteral("matchId"), matchId}, {QStringLiteral("state"), QStringLiteral("expired")},
+                             {QStringLiteral("reason"), QStringLiteral("deadline")}};
+}
+
+void MockNestClient::reserveMatch(const QJsonObject& body, NestCallback cb) {
+    ++reserveCalls;
+    const QString route = QStringLiteral("reserve");
+    reservationLog.push_back(QStringLiteral("reserve:") + body.value(QStringLiteral("matchId")).toString());
+    if (hookTransient(cb, route)) return;
+    auto bad = [&](const char* m) { reply(std::move(cb), 400, errBody("invalid_request", m), route); };
+    if (QJsonDocument(body).toJson(QJsonDocument::Compact).size() > 16 * 1024)
+        return reply(std::move(cb), 413, errBody("payload_too_large", "Request body is too large."), route);
+    if (!exactKeys(body, {QStringLiteral("matchId"), QStringLiteral("workerId"), QStringLiteral("rulesVersion"), QStringLiteral("players")}))
+        return bad("Unexpected fields.");
+    const QString matchId = body.value(QStringLiteral("matchId")).toString();
+    const QString workerId = body.value(QStringLiteral("workerId")).toString();
+    if (!isLowerUuid(matchId) || !isLowerUuid(workerId)) return bad("Identifiers must be lowercase UUIDs.");
+    if (body.value(QStringLiteral("rulesVersion")).toString() != QLatin1String("bc-rules-1")) return bad("Unsupported rules version.");
+    const QJsonValue pv = body.value(QStringLiteral("players"));
+    if (!pv.isArray() || pv.toArray().size() < 2 || pv.toArray().size() > 10) return bad("Expected 2-10 players.");
+    QJsonArray canonPlayers;
+    std::set<QString> seen;
+    int teamCount[2] = {0, 0};
+    for (const auto& v : pv.toArray()) {
+        const QJsonObject p = v.toObject();
+        if (!v.isObject() || !exactKeys(p, {QStringLiteral("playerId"), QStringLiteral("team"), QStringLiteral("items")})) return bad("Invalid player.");
+        const QString pid = p.value(QStringLiteral("playerId")).toString();
+        qint64 team = -1;
+        if (!isLowerUuid(pid) || seen.count(pid) || !safeInt(p.value(QStringLiteral("team")), 0, 1, &team)) return bad("Invalid player.");
+        seen.insert(pid);
+        ++teamCount[team];
+        const QJsonValue iv = p.value(QStringLiteral("items"));
+        if (!iv.isArray() || iv.toArray().size() > 8) return bad("Invalid items.");
+        std::map<qint64, QJsonObject> bySlot;
+        std::set<QString> skus;
+        for (const auto& x : iv.toArray()) {
+            const QJsonObject it = x.toObject();
+            qint64 slot = -1, uses = 0;
+            if (!x.isObject() || !exactKeys(it, {QStringLiteral("slot"), QStringLiteral("sku"), QStringLiteral("uses")}) ||
+                !safeInt(it.value(QStringLiteral("slot")), 0, 7, &slot) || !safeInt(it.value(QStringLiteral("uses")), 1, 99, &uses) ||
+                !it.value(QStringLiteral("sku")).isString() || !isValidSku(it.value(QStringLiteral("sku")).toString()))
+                return bad("Invalid item allowance.");
+            const QString sku = it.value(QStringLiteral("sku")).toString();
+            if (bySlot.count(slot) || skus.count(sku)) return bad("Duplicate slot or SKU.");
+            skus.insert(sku);
+            bySlot[slot] = QJsonObject{{QStringLiteral("slot"), slot}, {QStringLiteral("sku"), sku}, {QStringLiteral("uses"), uses}};
+        }
+        QJsonArray sorted;
+        for (const auto& kv : bySlot) sorted.append(kv.second);
+        canonPlayers.append(QJsonObject{{QStringLiteral("playerId"), pid}, {QStringLiteral("team"), team}, {QStringLiteral("items"), sorted}});
+    }
+    if (teamCount[0] != teamCount[1] || teamCount[0] < 1 || teamCount[0] > 5) return bad("Teams must be equal, 1-5 players each.");
+    const QJsonObject canonical{{QStringLiteral("matchId"), matchId}, {QStringLiteral("workerId"), workerId},
+                                {QStringLiteral("rulesVersion"), QStringLiteral("bc-rules-1")}, {QStringLiteral("players"), canonPlayers}};
+    auto prior = reservations.find(matchId);
+    if (prior != reservations.end()) {
+        if (prior->second.canonical != canonical)
+            return reply(std::move(cb), 409, errBody("idempotency_conflict", "Match ID is bound to another reservation."), route);
+        return replyMaybeDropped(std::move(cb), 200, prior->second.response, route);   // even after termination
+    }
+    bool legacy = settlements.count(matchId) > 0;
+    for (const auto& u : uses_) legacy = legacy || u.second.matchId == matchId;
+    if (legacy) return reply(std::move(cb), 409, errBody("idempotency_conflict", "Match ID was already used by legacy settlement."), route);
+    for (const auto& p : canonPlayers)
+        for (const auto& x : p.toObject().value(QStringLiteral("items")).toArray()) {
+            const QString sku = x.toObject().value(QStringLiteral("sku")).toString();
+            const SeedItem* si = findSeed(sku);
+            if (!si || QString::fromUtf8(si->kind) != QLatin1String("item") || !si->stackable || ruleTarget(sku).isEmpty())
+                return reply(std::move(cb), 409, errBody("item_unavailable", "Item has no active rules definition."), route);
+        }
+    for (const auto& p : canonPlayers) {   // atomic: check everything before holding anything
+        const QString pid = p.toObject().value(QStringLiteral("playerId")).toString();
+        if (!acc_.count(pid)) return bad("Unknown player.");
+        for (const auto& x : p.toObject().value(QStringLiteral("items")).toArray())
+            if (acc_[pid].inv[x.toObject().value(QStringLiteral("sku")).toString()] < x.toObject().value(QStringLiteral("uses")).toInteger())
+                return reply(std::move(cb), 409, errBody("inventory_insufficient", "Allowance unavailable."), route);
+    }
+    for (const auto& p : canonPlayers)
+        for (const auto& x : p.toObject().value(QStringLiteral("items")).toArray())
+            acc_[p.toObject().value(QStringLiteral("playerId")).toString()].inv[x.toObject().value(QStringLiteral("sku")).toString()] -=
+                x.toObject().value(QStringLiteral("uses")).toInteger();
+    Reservation r;
+    r.workerId = workerId;
+    r.rulesVersion = QStringLiteral("bc-rules-1");
+    r.state = QStringLiteral("reserved");
+    r.expiresAt = mockNowSec() + 1800;
+    r.players = canonPlayers;
+    r.canonical = canonical;
+    r.response = QJsonObject{{QStringLiteral("matchId"), matchId}, {QStringLiteral("state"), QStringLiteral("reserved")},
+                             {QStringLiteral("expiresAt"), r.expiresAt}, {QStringLiteral("players"), canonPlayers},
+                             {QStringLiteral("rules"), rulesDocument()}};
+    reservations[matchId] = r;
+    replyMaybeDropped(std::move(cb), 200, r.response, route);
+}
+
+void MockNestClient::commitMatch(const QByteArray& raw, NestCallback cb) {
+    ++commitCalls;
+    commitBodies.push_back(raw);
+    const QString route = QStringLiteral("commit");
+    const QJsonDocument doc = QJsonDocument::fromJson(raw);
+    reservationLog.push_back(QStringLiteral("commit:") + doc.object().value(QStringLiteral("matchId")).toString());
+    if (hookTransient(cb, route)) return;
+    if (raw.size() > kCommitMaxBodyBytes) return reply(std::move(cb), 413, errBody("payload_too_large", "Request body is too large."), route);
+    if (!doc.isObject()) return reply(std::move(cb), 400, errBody("invalid_request", "Invalid JSON."), route);
+    auto bad = [&](const char* m) { reply(std::move(cb), 400, errBody("invalid_request", m), route); };
+    const QJsonObject body = doc.object();
+    if (!exactKeys(body, {QStringLiteral("matchId"), QStringLiteral("results"), QStringLiteral("uses")})) return bad("Unexpected fields.");
+    const QString matchId = body.value(QStringLiteral("matchId")).toString();
+    if (!isLowerUuid(matchId)) return bad("Invalid match ID.");
+    auto rit = reservations.find(matchId);
+    if (rit == reservations.end()) return reply(std::move(cb), 404, errBody("reservation_not_found", "No online reservation."), route);
+    Reservation& rv = rit->second;
+    // ---- validation against the immutable registration ----
+    const QJsonArray results = body.value(QStringLiteral("results")).toArray();
+    if (!body.value(QStringLiteral("results")).isArray() || results.size() != rv.players.size()) return bad("Results must list every participant.");
+    std::map<QString, int> teamOf;
+    std::map<QString, std::map<qint64, std::pair<QString, qint64>>> allowance;   // pid -> slot -> (sku, uses)
+    for (const auto& p : rv.players) {
+        const QJsonObject po = p.toObject();
+        teamOf[po.value(QStringLiteral("playerId")).toString()] = po.value(QStringLiteral("team")).toInt();
+        for (const auto& x : po.value(QStringLiteral("items")).toArray())
+            allowance[po.value(QStringLiteral("playerId")).toString()][x.toObject().value(QStringLiteral("slot")).toInteger()] =
+                {x.toObject().value(QStringLiteral("sku")).toString(), x.toObject().value(QStringLiteral("uses")).toInteger()};
+    }
+    int teamWon[2] = {-1, -1};
+    for (qsizetype i = 0; i < results.size(); ++i) {
+        const QJsonObject row = results.at(i).toObject();
+        const QString pid = row.value(QStringLiteral("playerId")).toString();
+        if (!results.at(i).isObject() || !exactKeys(row, {QStringLiteral("playerId"), QStringLiteral("won")}) ||
+            pid != rv.players.at(i).toObject().value(QStringLiteral("playerId")).toString() || !row.value(QStringLiteral("won")).isBool())
+            return bad("Results must follow registration order.");
+        const int t = teamOf[pid], w = row.value(QStringLiteral("won")).toBool() ? 1 : 0;
+        if (teamWon[t] >= 0 && teamWon[t] != w) return bad("Inconsistent team result.");
+        teamWon[t] = w;
+    }
+    if (teamWon[0] == 1 && teamWon[1] == 1) return bad("Both teams cannot win.");
+    const QJsonValue usesV = body.value(QStringLiteral("uses"));
+    if (!usesV.isArray() || usesV.toArray().size() > kCommitMaxUses) return bad("Invalid uses.");
+    std::set<QString> useIds;
+    std::map<std::pair<QString, qint64>, qint64> used;
+    qint64 lastFrame = 0;
+    for (const auto& v : usesV.toArray()) {
+        const QJsonObject u = v.toObject();
+        qint64 slot = -1, frame = -1;
+        if (!v.isObject() || !exactKeys(u, {QStringLiteral("useId"), QStringLiteral("playerId"), QStringLiteral("slot"),
+                                            QStringLiteral("frame"), QStringLiteral("targetId")}))
+            return bad("Use events have exactly five fields.");
+        const QString useId = u.value(QStringLiteral("useId")).toString(), pid = u.value(QStringLiteral("playerId")).toString(),
+                      tid = u.value(QStringLiteral("targetId")).toString();
+        if (!isLowerUuid(useId) || useIds.count(useId)) return bad("Duplicate or invalid useId.");
+        useIds.insert(useId);
+        if (!safeInt(u.value(QStringLiteral("frame")), 0, kCommitMaxFrame, &frame) || frame < lastFrame) return bad("Frames must be nondecreasing 0-54000.");
+        lastFrame = frame;
+        if (!safeInt(u.value(QStringLiteral("slot")), 0, 7, &slot) || !teamOf.count(pid) || !teamOf.count(tid)) return bad("Invalid participant.");
+        auto al = allowance[pid].find(slot);
+        if (al == allowance[pid].end()) return bad("Slot is not in the player's allowance.");
+        const QString target = ruleTarget(al->second.first);
+        if (target == QLatin1String("self") ? tid != pid : teamOf[tid] == teamOf[pid]) return bad("Invalid target.");
+        if (++used[{pid, slot}] > al->second.second) return bad("Allowance exceeded.");
+    }
+    // ---- terminal replay is checked before expiry ----
+    if (rv.state == QLatin1String("settled")) {
+        if (rv.commitCanonical != body)
+            return reply(std::move(cb), 409, errBody("idempotency_conflict", "Different commit after settlement."), route);
+        return replyMaybeDropped(std::move(cb), 200, rv.terminal, route);
+    }
+    expireIfDue(matchId);
+    if (rv.state == QLatin1String("expired")) return reply(std::move(cb), 409, errBody("reservation_expired", "Reservation expired."), route);
+    if (rv.state == QLatin1String("released")) return reply(std::move(cb), 409, errBody("reservation_closed", "Reservation released."), route);
+    QJsonArray out;
+    for (const auto& p : rv.players) {   // consume used, refund unused, reward by shared policy
+        const QString pid = p.toObject().value(QStringLiteral("playerId")).toString();
+        for (const auto& x : p.toObject().value(QStringLiteral("items")).toArray()) {
+            const qint64 slot = x.toObject().value(QStringLiteral("slot")).toInteger();
+            acc_[pid].inv[x.toObject().value(QStringLiteral("sku")).toString()] += x.toObject().value(QStringLiteral("uses")).toInteger() - used[{pid, slot}];
+        }
+    }
+    for (const auto& v : results) {
+        const QString pid = v.toObject().value(QStringLiteral("playerId")).toString();
+        const qint64 coins = v.toObject().value(QStringLiteral("won")).toBool() ? 25 : 10;
+        acc_[pid].coins += coins;
+        out.append(QJsonObject{{QStringLiteral("playerId"), pid}, {QStringLiteral("coins"), coins}, {QStringLiteral("mmrDelta"), 0}});
+    }
+    rv.state = QStringLiteral("settled");
+    rv.commitCanonical = body;
+    rv.terminal = QJsonObject{{QStringLiteral("matchId"), matchId}, {QStringLiteral("state"), QStringLiteral("settled")},
+                              {QStringLiteral("results"), out}};
+    replyMaybeDropped(std::move(cb), 200, rv.terminal, route);
+}
+
+void MockNestClient::releaseMatch(const QJsonObject& body, NestCallback cb) {
+    ++releaseCalls;
+    const QString route = QStringLiteral("release");
+    const QString matchId = body.value(QStringLiteral("matchId")).toString(), reason = body.value(QStringLiteral("reason")).toString();
+    reservationLog.push_back(QStringLiteral("release:%1:%2").arg(matchId, reason));
+    if (hookTransient(cb, route)) return;
+    static const QStringList kReasons{QStringLiteral("start_failed"), QStringLiteral("aborted"), QStringLiteral("worker_restart"), QStringLiteral("shutdown")};
+    if (!exactKeys(body, {QStringLiteral("matchId"), QStringLiteral("reason")}) || !isLowerUuid(matchId) || !kReasons.contains(reason))
+        return reply(std::move(cb), 400, errBody("invalid_request", "Invalid release."), route);
+    auto rit = reservations.find(matchId);
+    if (rit == reservations.end()) return reply(std::move(cb), 404, errBody("reservation_not_found", "No online reservation."), route);
+    Reservation& rv = rit->second;
+    expireIfDue(matchId);
+    if (rv.state == QLatin1String("expired")) return replyMaybeDropped(std::move(cb), 200, rv.terminal, route);
+    if (rv.state == QLatin1String("settled")) return reply(std::move(cb), 409, errBody("reservation_closed", "Reservation settled."), route);
+    if (rv.state == QLatin1String("released")) {
+        if (rv.terminal.value(QStringLiteral("reason")).toString() != reason)
+            return reply(std::move(cb), 409, errBody("idempotency_conflict", "Different release reason."), route);
+        return replyMaybeDropped(std::move(cb), 200, rv.terminal, route);
+    }
+    for (const auto& p : rv.players)
+        for (const auto& x : p.toObject().value(QStringLiteral("items")).toArray())
+            acc_[p.toObject().value(QStringLiteral("playerId")).toString()].inv[x.toObject().value(QStringLiteral("sku")).toString()] +=
+                x.toObject().value(QStringLiteral("uses")).toInteger();
+    rv.state = QStringLiteral("released");
+    rv.terminal = QJsonObject{{QStringLiteral("matchId"), matchId}, {QStringLiteral("state"), QStringLiteral("released")},
+                              {QStringLiteral("reason"), reason}};
+    replyMaybeDropped(std::move(cb), 200, rv.terminal, route);
+}
+
+void MockNestClient::getReservation(const QString& matchId, NestCallback cb) {
+    ++getReservationCalls;
+    const QString route = QStringLiteral("reservation");
+    reservationLog.push_back(QStringLiteral("get:") + matchId);
+    if (hookTransient(cb, route)) return;
+    if (!isLowerUuid(matchId)) return reply(std::move(cb), 400, errBody("invalid_request", "Invalid match ID."), route);
+    auto rit = reservations.find(matchId);
+    if (rit == reservations.end()) return reply(std::move(cb), 404, errBody("reservation_not_found", "No online reservation."), route);
+    expireIfDue(matchId);   // a reserved row past its deadline is finalized before responding
+    const Reservation& rv = rit->second;
+    reply(std::move(cb), 200,
+          QJsonObject{{QStringLiteral("matchId"), matchId}, {QStringLiteral("workerId"), rv.workerId},
+                      {QStringLiteral("rulesVersion"), rv.rulesVersion}, {QStringLiteral("state"), rv.state},
+                      {QStringLiteral("expiresAt"), rv.expiresAt}, {QStringLiteral("players"), rv.players},
+                      {QStringLiteral("terminal"), rv.state == QLatin1String("reserved") ? QJsonValue(QJsonValue::Null) : QJsonValue(rv.terminal)}},
+          route);
+}
+
+// ---------------- P2P verifier leases (backend/P2P_VERIFIER_LEASE_V1.md) ----------------
+
+void MockNestClient::p2pVerificationStats(NestCallback cb) {
+    sweepLeases();
+    int q = 0;
+    for (const auto& l : p2pLeases) q += l.quarantined ? 1 : 0;
+    reply(std::move(cb), 200, QJsonObject{{QStringLiteral("quarantined"), q}}, {});
+}
+
+void MockNestClient::addP2pLeaseEntry(const QJsonObject& entry) {
+    P2pLease l;
+    l.entry = entry;
+    l.nextAttemptAt = 0;
+    p2pLeases.push_back(l);
+}
+
+MockNestClient::P2pLease* MockNestClient::leaseOf(const QString& matchId) {
+    for (auto& l : p2pLeases)
+        if (l.entry.value(QStringLiteral("registration")).toObject().value(QStringLiteral("matchId")).toString() == matchId) return &l;
+    return nullptr;
+}
+
+void MockNestClient::sweepLeases() {   // lease timeout -> eligible again after backoff; attempt 8 -> quarantine
+    const qint64 now = mockNowSec();
+    for (auto& l : p2pLeases)
+        if (l.state == QLatin1String("claimed") && now >= l.leaseUntil) {
+            l.state = QStringLiteral("pending");
+            l.nextAttemptAt = l.leaseUntil + leaseBackoff(l.attempt);
+            if (l.attempt >= 8) l.quarantined = true;
+        }
+}
+
+void MockNestClient::p2pClaim(const QJsonObject& body, NestCallback cb) {
+    ++claimCalls;
+    const QString route = QStringLiteral("claim");
+    if (hookTransient(cb, route)) return;
+    const QString workerId = body.value(QStringLiteral("workerId")).toString(), requestId = body.value(QStringLiteral("requestId")).toString();
+    if (!exactKeys(body, {QStringLiteral("workerId"), QStringLiteral("requestId")}) || !isLowerUuid(workerId) || !isLowerUuid(requestId))
+        return reply(std::move(cb), 400, errBody("invalid_request", "Invalid claim."), route);
+    sweepLeases();
+    const qint64 now = mockNowSec();
+    auto prior = p2pClaims.find(requestId);
+    if (prior != p2pClaims.end()) {
+        if (prior->second.workerId != workerId) return reply(std::move(cb), 409, errBody("idempotency_conflict", "Request ID reused."), route);
+        if (prior->second.matchId.isEmpty()) return replyMaybeDropped(std::move(cb), 200, prior->second.response, route);
+        P2pLease* l = leaseOf(prior->second.matchId);
+        if (l && l->state == QLatin1String("claimed") && l->token == prior->second.token && now < l->leaseUntil)
+            return replyMaybeDropped(std::move(cb), 200, prior->second.response, route);
+        return reply(std::move(cb), 409, errBody("claim_expired", "Claim is no longer active."), route);
+    }
+    for (const auto& l : p2pLeases)
+        if (l.state == QLatin1String("claimed") && l.workerId == workerId && now < l.leaseUntil)
+            return reply(std::move(cb), 409, errBody("worker_busy", "Worker already owns a claim."), route);
+    P2pLease* pick = nullptr;
+    for (auto& l : p2pLeases) {
+        const qint64 exp = l.entry.value(QStringLiteral("expiresAt")).toInteger();
+        if (l.state != QLatin1String("pending") || l.quarantined || now < l.nextAttemptAt || (exp > 0 && now >= exp)) continue;
+        if (!pick || l.nextAttemptAt < pick->nextAttemptAt) pick = &l;
+    }
+    P2pClaimRecord rec;
+    rec.workerId = workerId;
+    if (!pick) {
+        rec.response = QJsonObject{{QStringLiteral("matches"), QJsonArray()}};
+        p2pClaims[requestId] = rec;
+        return replyMaybeDropped(std::move(cb), 200, rec.response, route);
+    }
+    ++pick->attempt;
+    pick->state = QStringLiteral("claimed");
+    pick->workerId = workerId;
+    pick->token = generateToken();
+    const qint64 exp = pick->entry.value(QStringLiteral("expiresAt")).toInteger();
+    pick->leaseUntil = exp > 0 ? std::min(now + 60, exp) : now + 60;
+    QJsonObject e = pick->entry;
+    e.insert(QStringLiteral("workerId"), workerId);
+    e.insert(QStringLiteral("requestId"), requestId);
+    e.insert(QStringLiteral("claimToken"), pick->token);
+    e.insert(QStringLiteral("leaseUntil"), pick->leaseUntil);
+    e.insert(QStringLiteral("attempt"), pick->attempt);
+    if (!claimPadding.isEmpty()) e.insert(QStringLiteral("padding"), QString::fromLatin1(claimPadding));
+    rec.matchId = e.value(QStringLiteral("registration")).toObject().value(QStringLiteral("matchId")).toString();
+    rec.token = pick->token;
+    rec.response = QJsonObject{{QStringLiteral("matches"), QJsonArray{e}}};
+    p2pClaims[requestId] = rec;
+    replyMaybeDropped(std::move(cb), 200, rec.response, route);
+}
+
+void MockNestClient::p2pRenew(const QJsonObject& body, NestCallback cb) {
+    ++renewCalls;
+    const QString route = QStringLiteral("renew");
+    if (hookTransient(cb, route)) return;
+    const QString matchId = body.value(QStringLiteral("matchId")).toString(), workerId = body.value(QStringLiteral("workerId")).toString(),
+                  token = body.value(QStringLiteral("claimToken")).toString();
+    if (!exactKeys(body, {QStringLiteral("matchId"), QStringLiteral("workerId"), QStringLiteral("claimToken")}) || !isLowerUuid(workerId) ||
+        token.size() != 43)
+        return reply(std::move(cb), 400, errBody("invalid_request", "Invalid renew."), route);
+    sweepLeases();
+    P2pLease* l = leaseOf(matchId);
+    if (!l) return reply(std::move(cb), 404, errBody("match_not_found", "Match does not exist."), route);
+    const qint64 now = mockNowSec();
+    if (l->state != QLatin1String("claimed") || l->token != token || l->workerId != workerId || now >= l->leaseUntil)
+        return reply(std::move(cb), 409, errBody("claim_expired", "Claim is no longer active."), route);
+    const qint64 exp = l->entry.value(QStringLiteral("expiresAt")).toInteger();
+    l->leaseUntil = std::max(l->leaseUntil, exp > 0 ? std::min(now + 60, exp) : now + 60);   // monotonic, never past the match deadline
+    replyMaybeDropped(std::move(cb), 200, QJsonObject{{QStringLiteral("matchId"), matchId}, {QStringLiteral("leaseUntil"), l->leaseUntil}}, route);
+}
+
+void MockNestClient::p2pRelinquish(const QJsonObject& body, NestCallback cb) {
+    ++relinquishCalls;
+    const QString route = QStringLiteral("relinquish");
+    if (hookTransient(cb, route)) return;
+    const QString matchId = body.value(QStringLiteral("matchId")).toString(), workerId = body.value(QStringLiteral("workerId")).toString(),
+                  token = body.value(QStringLiteral("claimToken")).toString(), reason = body.value(QStringLiteral("reason")).toString();
+    static const QStringList kReasons{QStringLiteral("transient_failure"), QStringLiteral("shutdown"), QStringLiteral("unsupported_worker")};
+    if (!exactKeys(body, {QStringLiteral("matchId"), QStringLiteral("workerId"), QStringLiteral("claimToken"), QStringLiteral("reason")}) ||
+        !isLowerUuid(workerId) || token.size() != 43 || !kReasons.contains(reason))
+        return reply(std::move(cb), 400, errBody("invalid_request", "Invalid relinquish."), route);
+    sweepLeases();
+    P2pLease* l = leaseOf(matchId);
+    if (!l) return reply(std::move(cb), 404, errBody("match_not_found", "Match does not exist."), route);
+    auto rec = l->relinquished.find(token);
+    if (rec != l->relinquished.end()) {   // exact retry, even after reassignment
+        if (rec->second.first != reason) return reply(std::move(cb), 409, errBody("idempotency_conflict", "Different relinquish reason."), route);
+        return replyMaybeDropped(std::move(cb), 200, rec->second.second, route);
+    }
+    const qint64 now = mockNowSec();
+    if (l->state != QLatin1String("claimed") || l->token != token || l->workerId != workerId || now >= l->leaseUntil)
+        return reply(std::move(cb), 409, errBody("claim_expired", "Claim is no longer active."), route);
+    l->state = QStringLiteral("pending");
+    l->nextAttemptAt = now + leaseBackoff(l->attempt);
+    if (l->attempt >= 8) l->quarantined = true;
+    const QJsonObject resp{{QStringLiteral("matchId"), matchId}, {QStringLiteral("state"), QStringLiteral("pending_verification")},
+                           {QStringLiteral("nextAttemptAt"), l->nextAttemptAt}, {QStringLiteral("quarantined"), l->quarantined}};
+    l->relinquished[token] = {reason, resp};
+    replyMaybeDropped(std::move(cb), 200, resp, route);
+}
+
+void MockNestClient::p2pRejectClaimed(const QJsonObject& body, NestCallback cb) {
+    p2pVerdicts.push_back(QJsonObject{{QStringLiteral("reject"), body}});
+    leaseFinalize(body, true, std::move(cb));
+}
+
+// Fenced finalization: ownership is checked under the match "lock" at the time of the verdict; a
+// stale/reassigned token is 409 claim_expired; terminal replay needs the same verdict + token.
+void MockNestClient::leaseFinalize(const QJsonObject& body, bool reject, NestCallback cb) {
+    const QString route = reject ? QStringLiteral("reject") : QStringLiteral("verified");
+    if (hookTransient(cb, route)) return;
+    const QString matchId = body.value(QStringLiteral("matchId")).toString();
+    if (!body.contains(QStringLiteral("workerId")) || !body.contains(QStringLiteral("claimToken"))) {
+        // Deployment replay exception: terminal before lease mode, no lease history -> exact
+        // tokenless semantic replay returns the saved response; a change conflicts.
+        P2pLease* l = leaseOf(matchId);
+        if (l && l->state == QLatin1String("terminal") && l->attempt == 0 && l->terminalToken.isEmpty()) {
+            QJsonObject semantic = body;
+            semantic.insert(QStringLiteral("kind"), reject ? QStringLiteral("reject") : QStringLiteral("verified"));
+            if (semantic != l->terminalBody) return reply(std::move(cb), 409, errBody("idempotency_conflict", "Different terminal verdict."), route);
+            return reply(std::move(cb), 200, l->terminalResponse, route);
+        }
+        return reply(std::move(cb), 409, errBody("claim_required", "Lease-mode verdict lacks ownership fields."), route);
+    }
+    const QString workerId = body.value(QStringLiteral("workerId")).toString(), token = body.value(QStringLiteral("claimToken")).toString();
+    const QStringList want = reject ? QStringList{QStringLiteral("matchId"), QStringLiteral("reason"), QStringLiteral("workerId"), QStringLiteral("claimToken")}
+                                    : QStringList{QStringLiteral("matchId"), QStringLiteral("summaryHash"), QStringLiteral("inputLogHash"),
+                                                  QStringLiteral("winnerId"), QStringLiteral("consumed"), QStringLiteral("workerId"), QStringLiteral("claimToken")};
+    if (!exactKeys(body, want) || !isLowerUuid(workerId) || token.size() != 43)
+        return reply(std::move(cb), 400, errBody("invalid_request", "Invalid verdict."), route);
+    sweepLeases();
+    P2pLease* l = leaseOf(matchId);
+    if (!l) return reply(std::move(cb), 404, errBody("match_not_found", "Match does not exist."), route);
+    QJsonObject semantic = body;
+    semantic.remove(QStringLiteral("workerId"));
+    semantic.remove(QStringLiteral("claimToken"));
+    semantic.insert(QStringLiteral("kind"), reject ? QStringLiteral("reject") : QStringLiteral("verified"));
+    if (l->state == QLatin1String("terminal")) {
+        if (token != l->terminalToken) return reply(std::move(cb), 409, errBody("claim_expired", "Not the finalizing claim."), route);
+        if (semantic != l->terminalBody) return reply(std::move(cb), 409, errBody("idempotency_conflict", "Different terminal verdict."), route);
+        return replyMaybeDropped(std::move(cb), 200, l->terminalResponse, route);
+    }
+    const qint64 now = mockNowSec(), exp = l->entry.value(QStringLiteral("expiresAt")).toInteger();
+    if (l->state != QLatin1String("claimed") || l->token != token || l->workerId != workerId || now >= l->leaseUntil || (exp > 0 && now >= exp))
+        return reply(std::move(cb), 409, errBody("claim_expired", "Claim is no longer active."), route);
+    l->state = QStringLiteral("terminal");
+    l->terminalToken = token;
+    l->terminalBody = semantic;
+    l->terminalResponse = reject ? QJsonObject{{QStringLiteral("matchId"), matchId}, {QStringLiteral("state"), QStringLiteral("rejected")},
+                                               {QStringLiteral("reason"), body.value(QStringLiteral("reason"))}, {QStringLiteral("results"), QJsonArray()}}
+                                 : QJsonObject{{QStringLiteral("matchId"), matchId}, {QStringLiteral("state"), QStringLiteral("settled")},
+                                               {QStringLiteral("summaryHash"), body.value(QStringLiteral("summaryHash"))},
+                                               {QStringLiteral("results"), QJsonArray()}};
+    replyMaybeDropped(std::move(cb), 200, l->terminalResponse, route);
 }
 
 qint64 MockNestClient::coins(const QString& id) const {

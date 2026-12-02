@@ -1,5 +1,5 @@
 find_package(Qt6 6.5 REQUIRED COMPONENTS Test WebSockets Network)
-set(BC_SERVER_TESTS tst_glicko2 tst_server_units tst_server_integration tst_p2p_verify tst_nest_http)
+set(BC_SERVER_TESTS tst_glicko2 tst_server_units tst_server_integration tst_p2p_verify tst_nest_http tst_reservations)
 foreach(t ${BC_SERVER_TESTS})
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${t}.cpp)
     add_executable(${t} ${t}.cpp)

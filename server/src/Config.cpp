@@ -1,4 +1,5 @@
 #include "Config.h"
+#include "Reservations.h"
 #include "Log.h"
 #include <QFile>
 #include <QHostAddress>
@@ -78,6 +79,8 @@ const std::map<QString, Setter>& setters() {
         s[QStringLiteral("nest-timeout-ms")] = i(&Config::nestTimeoutMs, 100, 120000);
         s[QStringLiteral("nest-mock")] = b(&Config::nestMock);
         s[QStringLiteral("spool-dir")] = str(&Config::spoolDir);
+        s[QStringLiteral("item-reservations")] = b(&Config::itemReservations);
+        s[QStringLiteral("p2p-verify-lease")] = b(&Config::p2pVerifyLease);
         s[QStringLiteral("garbage-strategy")] = [](Config& c, const QString& v) {
             const QString t = v.trimmed().toLower();
             if (t != QLatin1String("rotate") && t != QLatin1String("target-attacker") && t != QLatin1String("random")) return false;
@@ -211,7 +214,8 @@ bool Config::load(const QStringList& args, const QProcessEnvironment& env, Confi
         bool hasValue = false;
         const int eq = a.indexOf(QLatin1Char('='));
         if (eq >= 0) { key = a.left(eq); value = a.mid(eq + 1); hasValue = true; }
-        const bool isFlag = key == QLatin1String("dev") || key == QLatin1String("nest-mock");
+        const bool isFlag = key == QLatin1String("dev") || key == QLatin1String("nest-mock") ||
+                            key == QLatin1String("item-reservations") || key == QLatin1String("p2p-verify-lease");
         if (!hasValue && !isFlag) {
             if (i + 1 >= args.size()) { *err = QStringLiteral("missing value for --%1").arg(key); return false; }
             value = args[++i];
@@ -248,6 +252,10 @@ QString Config::validate() const {
     }
     if (presenceIntervalMs != 0 && presenceIntervalMs < 1000)
         return QStringLiteral("presence-interval-ms must be 0 (off) or 1000..20000 (backend lease is 30 s)");
+    if (itemReservations) {
+        const QString g = reservationGateError(matchMaxSeconds, spoolDir);
+        if (!g.isEmpty()) return g;
+    }
     if (rateBurst < 1 || rateMsgsPerSec <= 0) return QStringLiteral("invalid rate limit");
     if (opsPort != 0 && opsPort == port && port != 0) return QStringLiteral("ops-port must differ from port");
     return {};

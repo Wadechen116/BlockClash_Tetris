@@ -86,21 +86,33 @@ per (player, slot) can be in flight. A debit whose use becomes illegal before th
 the user died) is logged `item_debited_not_applied` — the ordinary online contract is an immediate
 debit without refund, as `backend/README.md` states.
 
-### Proposal for Codex: additive reserve / commit / release (not implemented by the backend yet)
-Goal: exactly-once online item effects with crash recovery, matching the P2P reservation model.
-1. `POST /internal/v1/matches/reserve` `{matchId, rulesVersion, players:[{playerId, items:[{slot, sku, uses}]}]}`
-   → `{matchId, expiresAt, players:[{playerId, items:[{slot, sku, uses}]}], rules}`. Idempotent per
-   matchId (same body replays, different body 409 `idempotency_conflict`); decrements available
-   inventory inside one transaction (account rows locked in sorted UUID order); deadline e.g.
-   `matchMaxSeconds + 600`.
-2. `POST /internal/v1/matches/commit` `{matchId, results:[{playerId, won}], consumed:[{playerId, sku, uses}], useIds:[...]}`
-   → settle response plus per-player consumed counts. Atomically finalizes consumption, refunds the
-   rest and journals rewards once (replaces `/matches/settle` for reserved matches).
-3. `POST /internal/v1/matches/release` `{matchId, reason}` → refunds everything (aborted match,
-   start failure). Expiry sweep releases automatically after the deadline.
-With this, the edge would reserve at match start (refusing to start on failure, as today), apply
-effects synchronously from the reservation, and commit at settlement; `/items/consume` remains for
-callers without reservations.
+### Online reservations — `backend/ONLINE_RESERVATIONS_V1.md` (worker side implemented, gated OFF)
+Authoritative contract: `backend/ONLINE_RESERVATIONS_V1.md` (Codex; incl. clarifications 067–075).
+**The backend routes are not implemented yet**; the worker is tested only against
+`MockNestClient`'s strict state machine (`tests/server/tst_reservations.cpp`) — see ISSUES I-33.
+- Gate: `item-reservations` (`BC_ITEM_RESERVATIONS`, default **off** → the legacy consume/settle
+  path above is unchanged). Startup fails when on and `match-max-seconds > 900`, when
+  `match-max-seconds + 600 >= 1800`, or without `spool-dir`. The flag gates only NEW matches: when
+  `<spool-dir>/reservations/*.json` records exist the manager still runs (commit/release retries and
+  GET reconciliation are never dropped after the flag is turned off).
+- Reservation-mode matches use a lowercase UUID `matchId`, a per-process UUID `workerId`, and
+  reserve `players` in registration order with `team` (0/1) and items `{slot = rules index (0..7),
+  sku (one entry per SKU), uses = min(qty, 99)}`; a rules document with more than 8 items is refused
+  (`rules_unsupported`). Play starts only after a validated reserve reply (state, canonical player
+  echo, and `now + match-max + 600 < expiresAt`, so a replayed old reply never starts a game).
+  Unknown outcome → the same request is retried (bounded), then `release(start_failed)`; any failure
+  refuses the start with the existing `loadout_unavailable` + `queue_cancelled`. Never falls back to
+  `/items/consume` (`reservations_disabled`/`transaction_busy` are not downgrade signals).
+- Item uses: `{useId (UUID), playerId, slot, frame, targetId}` is probed for legality, appended to
+  `<spool>/reservations/<matchId>.uses.jsonl` and fsynced **before** the effect is applied; a failed
+  write rejects the use (`item_rejected` / `item_unavailable`); each useId is applied once.
+- End: commit `{matchId, results (registration order), uses}` serialized once and checked (≤ 2 MiB,
+  ≤ 7920 uses) before enqueueing; the record `<matchId>.json` holds the exact bytes, retries are
+  byte-identical, an unknown outcome is reconciled with GET before retrying. Abort / shutdown →
+  `release(aborted|shutdown)`, no rewards. A queued commit is never raced by a release.
+- Restart: every record is first reconciled with `GET /:matchId/reservation`; reserved matches
+  without a durable commit are released `worker_restart`; commits whose GET says settled are
+  reported settled without resending; expired/released commits are kept as `.rejected`.
 
 ## Settlement
 `match_end` never contains coins or MMR: it carries `settlement:"awaiting"` (or `"none"` for an
@@ -157,6 +169,20 @@ ticket_context_mismatch invalid_log invalid_loadout invalid_item_use frames_afte
 game_not_finished winner_mismatch state_hash_mismatch`); cannot decide (unknown issuer `kid`,
 unsupported rules, malformed queue entry) → **nothing is posted**, metric
 `blockclash_p2p_unverifiable_total`, the match stays pending and expires with a refund.
+
+### Lease mode — `backend/P2P_VERIFIER_LEASE_V1.md` (worker side implemented, gated OFF)
+Gate `p2p-verify-lease` (`BC_P2P_VERIFY_LEASE`, default **off** → the GET pending poller above is
+unchanged). When on: `POST .../verifications/claim {workerId, requestId}` (single-flight; uncertain
+results retry the SAME requestId, also for empty replies; a fresh one only after finish/relinquish,
+confirmed empty or a definitive 409), receive cap **3 MiB** for this route only (larger →
+`response_too_large`, never truncated); renew every 20 s while the replay runs on a worker thread;
+lease lost (renew 409/404/400 or no renewal before the conservative local deadline
+`min(claimSent + 60 s, leaseUntil)`) → result discarded, nothing finalized; verdict/reject carry
+`{workerId, claimToken}` (43-char canonical base64url, never logged); Unverifiable →
+`relinquish(unsupported_worker | transient_failure)`, never a reject; retries back off
+`min(60, 2^(n-1))` s honoring Retry-After; shutdown relinquishes (`shutdown`).
+`leases_disabled` (503) is fail-closed (no tokenless fallback). `GET .../verifications/stats` feeds
+the `blockclash_p2p_quarantined` gauge. Backend routes not implemented yet (I-34).
 
 ### finalStateHash definition (proposal — to be agreed with Codex and the client)
 ```

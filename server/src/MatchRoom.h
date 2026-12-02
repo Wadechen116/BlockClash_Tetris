@@ -10,6 +10,7 @@
 #include "RateLimiter.h"
 #include "Replay.h"
 #include <QElapsedTimer>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
 #include <QString>
@@ -44,6 +45,10 @@ struct RoomConfig {
     std::vector<std::map<int, QString>> slotSkus;   // per player: loadout slot -> SKU
     // Debits one item via POST /internal/v1/items/consume. Required when rulesVersion != 0.
     std::function<void(const ItemConsumeRequest&, NestCallback)> consume;
+    // Reservation mode (backend/ONLINE_RESERVATIONS_V1.md): set instead of `consume`. Items are
+    // already held by the reservation; each use event {useId,playerId,slot,frame,targetId} must be
+    // durably journaled (true) before its effect is applied; false rejects the use.
+    std::function<bool(const QJsonObject& event)> journalUse;
     int consumeRetries = 3;
     int consumeRetryDelayMs = 500;
 };
@@ -64,6 +69,7 @@ struct MatchOutcome {
     int rulesVersion = 0;
     std::vector<Loadout> loadouts;
     qint64 startedMs = 0, endedMs = 0;
+    QJsonArray useEvents;   // reservation mode: applied use events in apply order (nondecreasing frame)
 };
 
 class MatchRoom : public QObject {
@@ -138,6 +144,7 @@ private:
     void onConsumed(const QString& useId, const NestResult& r);
     void sendItemError(int player, int slot, const QString& why);
     std::vector<PendingUse> pendingUses_;
+    QJsonArray useEvents_;   // reservation mode journal mirror
     std::vector<TokenBucket> itemBuckets_;
     QElapsedTimer clock_;
     qint64 ticksDone_ = 0, slippedTicks_ = 0;

@@ -336,3 +336,10 @@ core/ (純 C++17 決定性遊戲核心，三端共用)        backend/ (NestJS�
 - **修正**：`AudioManager` 的 QSoundEffect 全部移到 `SfxEngine`（專用執行緒 `BlockClash-Sfx`，啟動時 `CoInitializeEx(STA)`，因 Qt 的 QWindowsResampler 要求 STA），UI 執行緒只投遞請求，所以 WASAPI 開裝置（`IMMDevice::Activate`／`IAudioClient::Initialize`）不會卡 UI；解構時 `settle(3000)` 等載入完成再刪除、執行緒 `wait(3000)`，逾時只記錄警告、不阻塞。測試：所有等待有上限並列出 id＋status；新增 `destroyWhileLoadingSettles`（5 輪建構後立即解構）。`qt.multimedia*` 日誌確認工作執行緒上的 QAudioSink 進入 ActiveState。
 - **I-31**：協定附加 `garbage.readyFrame`（見 PROTOCOL.md），伺服器 `MatchSim::garbageReadyFrame` 計算並放進 `SimEvent`，`MatchRoom` 廣播；用戶端 `onGarbage` 以 readyFrame 為鍵。新測試：client 2v2 線上預測逐幀等於 MatchSim（兩種索引順序、延遲 0／4 tick、snap 比對），server 驗證 MatchRoom 廣播欄位，protocol 驗證範圍。
 - **回歸**：見最終報告（client build_win.bat、server bo.bat／ct.bat）。
+
+## 2026-12-02 server：線上道具預留與 P2P 驗證器租約（worker 端，I-33／I-34）
+- 依 Codex 契約 backend/ONLINE_RESERVATIONS_V1.md 與 P2P_VERIFIER_LEASE_V1.md（含 067–075 澄清）實作 worker 端；兩者皆有設定旗標且預設關閉，舊的 consume／settle 與 GET 佇列路徑不變。
+- 預留：`ReservationManager`（server/src/Reservations.*）以 fsync 記錄檔驅動 reserving→reserved→commit／release；使用事件先 fsync 再套用；commit 位元組不變重送；重啟一律先 GET 對帳；commit 優先、不與 release 競爭；旗標關閉後仍會完成既有記錄。
+- 租約：`P2pVerifier` lease 模式（claim 單飛、requestId 不確定重送、20 s renew、租約遺失不定案、token 綁定 verdict／reject、relinquish 退避、3 MiB claim 上限、關機 relinquish）。
+- Mock：MockNestClient 實作兩份契約的狀態機（重放、409、過期、隔離、部署重放例外、disabled 503、busy 503）。
+- 測試：新 tst_reservations（11 項）、tst_p2p_verify 新增 6 項租約測試、tst_nest_http 新增路由與 3 MiB 上限；bo.bat BUILD_OK（BC_WERROR），ct.bat 9/9 通過。後端路由未實作，真實整合未驗證（I-33／I-34）。

@@ -39,6 +39,13 @@ struct Config {
     int presenceDebounceMs = 250;      // extra report at most this long after login/disconnect/queue/match changes
     bool nestMock = false;             // in-memory mock backend (dev only; tests/stress)
     QString spoolDir = QStringLiteral("spool");  // durable outbox for match settlements
+    // backend/ONLINE_RESERVATIONS_V1.md: reserve at start, durable use journal, commit/release.
+    // Default off (legacy consume/settle). Never auto-downgrades: a failing reservation route
+    // refuses the match (fail closed). Requires match-max-seconds <= 900 (startup gate).
+    bool itemReservations = false;
+    // backend/P2P_VERIFIER_LEASE_V1.md: claim/renew/relinquish + token-bound verdicts. Default off
+    // (legacy GET pending queue). Fails closed when the claim API is unavailable.
+    bool p2pVerifyLease = false;
     // gameplay
     QString garbageStrategy = QStringLiteral("rotate");  // rotate | target-attacker | random
     int reconnectGraceMs = 15000;

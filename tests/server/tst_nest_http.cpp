@@ -340,6 +340,65 @@ private slots:
         QVERIFY(o.value(QStringLiteral("playingPlayers")).toInt() >= 1);
         QVERIFY(o.value(QStringLiteral("queuedPlayers")).toInt() >= 1);
     }
+
+    // backend/ONLINE_RESERVATIONS_V1.md + P2P_VERIFIER_LEASE_V1.md wire shapes (routes not
+    // implemented by the backend yet: this checks only what the worker sends/accepts).
+    void reservationAndLeaseRoutes() {
+        FakeBackend fb;
+        const QByteArray commit = R"({"matchId":"m","results":[],"uses":[]})";
+        fb.responses.push_back({200, R"({"matchId":"m","state":"settled","results":[]})", {}});
+        NestResult r = call(fb, [&](HttpNestClient& c, NestCallback cb) { c.commitMatch(commit, cb); });
+        QVERIFY(r.ok);
+        QCOMPARE(fb.reqs.back().path, QByteArray("/internal/v1/matches/commit"));
+        QCOMPARE(fb.reqs.back().body, commit);   // exact bytes (byte-identical retries)
+        QCOMPARE(fb.reqs.back().headers.at("authorization"), "Bearer " + kKey.toUtf8());
+        fb.responses.push_back({503, err("transaction_busy", "Busy."), "Retry-After: 1\r\n"});
+        r = call(fb, [&](HttpNestClient& c, NestCallback cb) { c.reserveMatch(QJsonObject{{QStringLiteral("matchId"), QStringLiteral("m")}}, cb); });
+        QCOMPARE(fb.reqs.back().path, QByteArray("/internal/v1/matches/reserve"));
+        QCOMPARE(r.httpStatus, 503);
+        QCOMPARE(r.upstreamCode, QStringLiteral("transaction_busy"));
+        QCOMPARE(r.retryAfterSec, 1);
+        fb.responses.push_back({404, err("reservation_not_found", "x"), {}});
+        r = call(fb, [&](HttpNestClient& c, NestCallback cb) { c.getReservation(QStringLiteral("0b5f4a1e-2c3d-4e5f-8a9b-0c1d2e3f4a5b"), cb); });
+        QCOMPARE(fb.reqs.back().method, QByteArray("GET"));
+        QCOMPARE(fb.reqs.back().path, QByteArray("/internal/v1/matches/0b5f4a1e-2c3d-4e5f-8a9b-0c1d2e3f4a5b/reservation"));
+        QCOMPARE(r.upstreamCode, QStringLiteral("reservation_not_found"));
+        fb.responses.push_back({200, R"({"matchId":"m","state":"released","reason":"aborted"})", {}});
+        call(fb, [&](HttpNestClient& c, NestCallback cb) { c.releaseMatch(QJsonObject{{QStringLiteral("matchId"), QStringLiteral("m")}, {QStringLiteral("reason"), QStringLiteral("aborted")}}, cb); });
+        QCOMPARE(fb.reqs.back().path, QByteArray("/internal/v1/matches/release"));
+        for (const auto& pr : std::vector<std::pair<QByteArray, std::function<void(HttpNestClient&, NestCallback)>>>{
+                 {"/internal/v1/p2p/verifications/renew", [](HttpNestClient& c, NestCallback cb) { c.p2pRenew({}, cb); }},
+                 {"/internal/v1/p2p/verifications/relinquish", [](HttpNestClient& c, NestCallback cb) { c.p2pRelinquish({}, cb); }},
+                 {"/internal/v1/p2p/reject", [](HttpNestClient& c, NestCallback cb) { c.p2pRejectClaimed({}, cb); }},
+                 {"/internal/v1/p2p/verifications/stats", [](HttpNestClient& c, NestCallback cb) { c.p2pVerificationStats(cb); }}}) {
+            fb.responses.push_back({200, "{}", {}});
+            call(fb, pr.second);
+            QCOMPARE(fb.reqs.back().path, pr.first);
+        }
+    }
+
+    void claimResponseCap3MiB() {
+        FakeBackend fb;
+        const QJsonObject body{{QStringLiteral("workerId"), QStringLiteral("w")}, {QStringLiteral("requestId"), QStringLiteral("r")}};
+        // just under 3 MiB: accepted (larger than the 1 MiB shop cap)
+        QByteArray ok = QByteArray("{\"matches\":[],\"pad\":\"") + QByteArray(int(kP2pClaimMaxResponseBytes) - 40, 'a') + "\"}";
+        QVERIFY(ok.size() <= kP2pClaimMaxResponseBytes);
+        fb.responses.push_back({200, ok, {}});
+        NestResult r = call(fb, [&](HttpNestClient& c, NestCallback cb) { c.p2pClaim(body, cb); });
+        QVERIFY(r.ok);
+        QCOMPARE(fb.reqs.back().path, QByteArray("/internal/v1/p2p/verifications/claim"));
+        QCOMPARE(json(fb.reqs.back().body), body);
+        // over 3 MiB: explicit rejection, never a truncated parse
+        QByteArray big = QByteArray("{\"matches\":[],\"pad\":\"") + QByteArray(int(kP2pClaimMaxResponseBytes) + 10, 'a') + "\"}";
+        fb.responses.push_back({200, big, {}});
+        r = call(fb, [&](HttpNestClient& c, NestCallback cb) { c.p2pClaim(body, cb); });
+        QVERIFY(!r.ok);
+        QCOMPARE(r.upstreamCode, QStringLiteral("response_too_large"));
+        // other routes keep their existing bound (3 MiB + is still fine for e.g. the GET queue)
+        fb.responses.push_back({200, big, {}});
+        r = call(fb, [&](HttpNestClient& c, NestCallback cb) { c.p2pVerifications(cb); });
+        QVERIFY(r.ok);
+    }
 };
 
 QTEST_GUILESS_MAIN(TstNestHttp)

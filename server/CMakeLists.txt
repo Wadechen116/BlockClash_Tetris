@@ -28,6 +28,7 @@ set(BC_SERVER_SOURCES
   src/P2pVerifier.h src/P2pVerifier.cpp
   src/NestClient.h src/NestClient.cpp
   src/Outbox.h src/Outbox.cpp
+  src/Reservations.h src/Reservations.cpp
   src/Presence.h src/Presence.cpp
   src/TlsReload.h src/TlsReload.cpp
   src/Server.h src/Server.cpp

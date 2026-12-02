@@ -5,6 +5,7 @@
 #include <QJsonDocument>
 #include <QPointer>
 #include <QTimer>
+#include <QUuid>
 #include <algorithm>
 
 namespace bcs {
@@ -159,7 +160,7 @@ void MatchRoom::forfeit(const QString& acc) {
 }
 
 QString MatchRoom::queueItemUse(const QString& acc, qint64 frame, int slot, const QString& targetId) {
-    if (cfg_.rulesVersion == 0 || !cfg_.consume) return QStringLiteral("items_disabled");
+    if (cfg_.rulesVersion == 0 || (!cfg_.consume && !cfg_.journalUse)) return QStringLiteral("items_disabled");
     const int i = indexOf(acc);
     if (i < 0 || finished_) return QStringLiteral("not_in_match");
     if (!sim_.alive(i)) return QStringLiteral("not_alive");
@@ -193,6 +194,13 @@ QString MatchRoom::queueItemUse(const QString& acc, qint64 frame, int slot, cons
         if (e != blockclash::ItemUseError::Ok) return itemUseErrorName(e);
     }
     if (!itemBuckets_[k].take(nowMs())) return QStringLiteral("rate_limited");
+    if (cfg_.journalUse) {   // reservation mode: no per-use backend debit, never the legacy consume route
+        const QString useId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        uses_[useId] = UseBinding{i, slot, target, skuIt->second, UseState::Queued, 0};
+        slotInFlight_[{i, slot}] = useId;
+        pendingUses_.push_back({sim_.frame(), i, slot, target, useId});
+        return {};
+    }
     const QString useId = QStringLiteral("%1.p%2.s%3.n%4").arg(id_).arg(i).arg(slot).arg(++useSeq_);
     uses_[useId] = UseBinding{i, slot, target, skuIt->second, UseState::Consuming, 0};
     slotInFlight_[{i, slot}] = useId;
@@ -321,6 +329,34 @@ void MatchRoom::tickOnce() {
             auto b = uses_.find(u.useId);
             if (b == uses_.end() || b->second.state != UseState::Queued) continue;   // applied at most once
             slotInFlight_.erase({u.player, u.slot});   // the slot is free again once the use is decided
+            if (cfg_.journalUse) {
+                // Legal now? (probe on a copy) -> durable journal -> apply. A use is never applied
+                // without its event on disk, and never journaled unless it will apply.
+                MatchSim probe = sim_;
+                const auto pe = probe.useItem(u.player, u.slot, u.target, nullptr);
+                QString why;
+                if (pe != blockclash::ItemUseError::Ok) why = itemUseErrorName(pe);
+                else if (useEvents_.size() >= kCommitMaxUses || f > kCommitMaxFrame) why = QStringLiteral("item_unavailable");
+                const QJsonObject rec{{QStringLiteral("useId"), u.useId}, {QStringLiteral("playerId"), players_[static_cast<size_t>(u.player)].accountId},
+                               {QStringLiteral("slot"), u.slot}, {QStringLiteral("frame"), f},
+                               {QStringLiteral("targetId"), players_[static_cast<size_t>(u.target)].accountId}};
+                if (why.isEmpty() && !cfg_.journalUse(rec)) {
+                    why = QStringLiteral("item_unavailable");
+                    logError("item_use_journal_failed", {{QStringLiteral("matchId"), id_}, {QStringLiteral("useId"), u.useId}});
+                }
+                if (!why.isEmpty()) {
+                    b->second.state = UseState::Failed;
+                    sendItemError(u.player, u.slot, why);
+                    continue;
+                }
+                const auto e = sim_.useItem(u.player, u.slot, u.target, &ev);
+                b->second.state = UseState::Applied;   // exactly once per useId
+                useEvents_.append(rec);
+                replay_.recordItem(f, u.player, u.slot, u.target);
+                if (e != blockclash::ItemUseError::Ok)   // impossible after the probe; journaled event stays authoritative
+                    logError("item_use_probe_mismatch", {{QStringLiteral("matchId"), id_}, {QStringLiteral("useId"), u.useId}});
+                continue;
+            }
             const auto e = sim_.useItem(u.player, u.slot, u.target, &ev);
             if (e == blockclash::ItemUseError::Ok) {
                 b->second.state = UseState::Applied;
@@ -426,6 +462,7 @@ void MatchRoom::end(bool aborted, bool timeout) {
             }
         o.slotUses.push_back(su);
     }
+    o.useEvents = useEvents_;
     o.startedMs = startedMs_;
     o.endedMs = nowMs();
     logInfo("match_end", {{QStringLiteral("matchId"), id_}, {QStringLiteral("winnerTeam"), o.winnerTeam},

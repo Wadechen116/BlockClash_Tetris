@@ -13,6 +13,7 @@
 #include "NestClient.h"
 #include "Outbox.h"
 #include "Presence.h"
+#include "Reservations.h"
 #include "RateLimiter.h"
 #include <QHostAddress>
 #include <QJsonObject>
@@ -58,6 +59,8 @@ public:
     const Metrics& metrics() const { return metrics_; }
     SettlementOutbox* outbox() const { return outbox_; }
     P2pVerifier* p2pVerifier() const { return p2pVerifier_; }
+    ReservationManager* reservations() const { return reservations_; }
+    bool newMatchReservations() const { return cfg_.itemReservations && reservations_; }   // null unless item-reservations
     PresenceReporter* presence() const { return presence_; }
     TlsReloader* tlsReloader() const { return tlsReloader_; }
     // Forced TLS reload (SIGHUP / ops). done(ok, error) may be empty. No-op error without TLS.
@@ -123,6 +126,9 @@ private:
     void refuseStart(const MmMatch& m, const QString& matchId, const QString& why);
     void createRoom(const MmMatch& m, const QString& matchId, const ItemRulesBinding& rules,
                     const std::map<QString, QJsonObject>& profiles);
+    void launchRoom(const MmMatch& m, const QString& matchId, quint64 seed, const std::vector<RoomPlayer>& players,
+                    const RoomConfig& rc, const QString& rulesVersion);
+    void onSettlementRejected(const QString& matchId);
     void withRules(const QString& clientIp, std::function<void(const ItemRulesBinding*)> cb);
     void bumpQueueGen(const QStringList& accounts);
     void onSettled(const QString& matchId, const QJsonObject& response);
@@ -149,6 +155,8 @@ private:
     std::optional<ItemRulesBinding> rules_;          // last validated backend rules document
     qint64 rulesMs_ = 0;
     P2pVerifier* p2pVerifier_ = nullptr;
+    ReservationManager* reservations_ = nullptr;
+    int reservesInFlight_ = 0;
     PresenceReporter* presence_ = nullptr;
     TlsReloader* tlsReloader_ = nullptr;
     void presenceChanged() { if (presence_) presence_->markDirty(); }

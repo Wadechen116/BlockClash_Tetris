@@ -28,6 +28,7 @@ struct NestResult {
     QString error;            // stable client-safe protocol code (e.g. "insufficient_funds", "upstream_unavailable")
     QString upstreamCode;     // raw backend error.code (internal decisions/logs only; never sent to clients)
     QJsonObject body;         // response body on success
+    int retryAfterSec = -1;   // Retry-After header (seconds) when present, else -1
 };
 using NestCallback = std::function<void(const NestResult&)>;
 
@@ -69,7 +70,39 @@ public:
     // POST /internal/v1/presence/heartbeat {serverId, sequence, connections, players:[{playerId,state}]}
     //   -> {serverId, sequence, acceptedAt, expiresAt, idempotent}. Lease TTL 30 s on the backend.
     virtual void presenceHeartbeat(const QJsonObject& body, NestCallback cb) = 0;
+
+    // ---- backend/ONLINE_RESERVATIONS_V1.md (gated by Config::itemReservations) ----
+    // POST /internal/v1/matches/reserve {matchId,workerId,rulesVersion,players:[{playerId,team,items:[{slot,sku,uses}]}]}
+    //   -> {matchId,state:"reserved",expiresAt,players,rules}
+    virtual void reserveMatch(const QJsonObject& body, NestCallback cb) = 0;
+    // POST /internal/v1/matches/commit: the exact serialized envelope bytes (<= 2 MiB) are sent,
+    // so an outbox retry is byte-identical. -> {matchId,state:"settled",results:[{playerId,coins,mmrDelta}]}
+    virtual void commitMatch(const QByteArray& body, NestCallback cb) = 0;
+    // POST /internal/v1/matches/release {matchId,reason} -> {matchId,state:"released"|"expired",reason}
+    virtual void releaseMatch(const QJsonObject& body, NestCallback cb) = 0;
+    // GET /internal/v1/matches/:matchId/reservation -> {matchId,workerId,rulesVersion,state,expiresAt,players,terminal}
+    virtual void getReservation(const QString& matchId, NestCallback cb) = 0;
+
+    // ---- backend/P2P_VERIFIER_LEASE_V1.md (gated by Config::p2pVerifyLease) ----
+    // POST /internal/v1/p2p/verifications/claim {workerId,requestId} -> {matches:[]|[entry]}.
+    // Response receive cap 3 MiB (kP2pClaimMaxResponseBytes); larger is rejected, never truncated.
+    virtual void p2pClaim(const QJsonObject& body, NestCallback cb) = 0;
+    // POST /internal/v1/p2p/verifications/renew {matchId,workerId,claimToken} -> {matchId,leaseUntil}
+    virtual void p2pRenew(const QJsonObject& body, NestCallback cb) = 0;
+    // POST /internal/v1/p2p/verifications/relinquish {matchId,workerId,claimToken,reason}
+    //   -> {matchId,state:"pending_verification",nextAttemptAt,quarantined}
+    virtual void p2pRelinquish(const QJsonObject& body, NestCallback cb) = 0;
+    // POST /internal/v1/p2p/reject {matchId,reason,workerId,claimToken} (lease mode)
+    virtual void p2pRejectClaimed(const QJsonObject& body, NestCallback cb) = 0;
+    // GET /internal/v1/p2p/verifications/stats -> {quarantined:int} (no tokens)
+    virtual void p2pVerificationStats(NestCallback cb) = 0;
 };
+
+constexpr qint64 kP2pClaimMaxResponseBytes = 3LL * 1024 * 1024;
+constexpr qint64 kDefaultMaxResponseBytes = 4LL * 1024 * 1024;   // pre-existing read bound of every other route
+constexpr qint64 kCommitMaxBodyBytes = 2LL * 1024 * 1024;
+constexpr int kCommitMaxUses = 7920;
+constexpr int kCommitMaxFrame = 54000;
 
 // Real HTTP client. Async (QNetworkAccessManager), per-request timeout, redirects never followed.
 // baseUrl is the backend origin (Config::nestUrl, already normalized; no "/v1").
@@ -90,6 +123,15 @@ public:
     void p2pVerified(const QJsonObject& body, NestCallback cb) override;
     void p2pReject(const QString& matchId, const QString& reason, NestCallback cb) override;
     void presenceHeartbeat(const QJsonObject& body, NestCallback cb) override;
+    void reserveMatch(const QJsonObject& body, NestCallback cb) override;
+    void commitMatch(const QByteArray& body, NestCallback cb) override;
+    void releaseMatch(const QJsonObject& body, NestCallback cb) override;
+    void getReservation(const QString& matchId, NestCallback cb) override;
+    void p2pClaim(const QJsonObject& body, NestCallback cb) override;
+    void p2pRenew(const QJsonObject& body, NestCallback cb) override;
+    void p2pRelinquish(const QJsonObject& body, NestCallback cb) override;
+    void p2pRejectClaimed(const QJsonObject& body, NestCallback cb) override;
+    void p2pVerificationStats(NestCallback cb) override;
 
     // Normalized textual form of the accepted socket peer address for x-tetris-client-address
     // (IPv4-mapped IPv6 is reduced to IPv4; scope ids dropped). Empty when not an IP.
@@ -99,6 +141,11 @@ private:
     enum class Auth { None, Player, Internal };
     void request(const QByteArray& verb, const QString& path, const QJsonObject* body, Auth auth,
                  const QString& playerToken, const QString& clientIp, bool gatewayHeaders, NestCallback cb);
+    // Internal-auth request with a raw body (nullptr = no body) and an explicit response cap: a
+    // larger response fails with upstreamCode "response_too_large" (never truncated).
+    void requestRaw(const QByteArray& verb, const QString& path, const QByteArray* payload, Auth auth,
+                    const QString& playerToken, const QString& clientIp, bool gatewayHeaders, qint64 maxResponseBytes,
+                    NestCallback cb);
     QNetworkAccessManager* nam_;
     QString base_, key_;
     int timeoutMs_;
@@ -126,6 +173,15 @@ public:
     void p2pVerified(const QJsonObject& body, NestCallback cb) override;
     void p2pReject(const QString& matchId, const QString& reason, NestCallback cb) override;
     void presenceHeartbeat(const QJsonObject& body, NestCallback cb) override;
+    void reserveMatch(const QJsonObject& body, NestCallback cb) override;
+    void commitMatch(const QByteArray& body, NestCallback cb) override;
+    void releaseMatch(const QJsonObject& body, NestCallback cb) override;
+    void getReservation(const QString& matchId, NestCallback cb) override;
+    void p2pClaim(const QJsonObject& body, NestCallback cb) override;
+    void p2pRenew(const QJsonObject& body, NestCallback cb) override;
+    void p2pRelinquish(const QJsonObject& body, NestCallback cb) override;
+    void p2pRejectClaimed(const QJsonObject& body, NestCallback cb) override;
+    void p2pVerificationStats(NestCallback cb) override;
 
     // test controls / inspection
     bool failAll = false;                    // simulate backend outage (HTTP 503 internal_error)
@@ -155,6 +211,44 @@ public:
     static QJsonObject catalogBody();        // exact /v1/catalog response body (seed catalog)
     static QJsonObject rulesDocument();      // exact itemRules() of backend/src/item-rules.ts
 
+    // ---- reservations + P2P leases (contract mock; backend routes not implemented yet) ----
+    qint64 clockOffsetSec = 0;               // simulated backend (DB) clock = wall clock + offset
+    qint64 mockNowSec() const;
+    int dropNextReplies = 0;                 // reservation/lease routes: apply effect, then lose the reply (status 0)
+    int busyNext = 0;                        // reservation/lease routes: 503 service_busy, no effect
+    int reserveCalls = 0, commitCalls = 0, releaseCalls = 0, getReservationCalls = 0;
+    int claimCalls = 0, renewCalls = 0, relinquishCalls = 0;
+    std::vector<QString> reservationLog;     // "reserve:<id>" "commit:<id>" "release:<id>:<reason>" "get:<id>" in call order
+    std::vector<QByteArray> commitBodies;    // raw bytes of every commit request
+    struct Reservation {
+        QString workerId, rulesVersion, state;   // reserved|settled|released|expired
+        qint64 expiresAt = 0;
+        QJsonArray players;                      // canonical (items sorted by slot)
+        QJsonObject canonical, response, terminal, commitCanonical;
+    };
+    std::map<QString, Reservation> reservations;
+    // P2P lease mode: verified/reject require {workerId,claimToken}; entries come from p2pLeaseQueue.
+    bool p2pLeaseMode = false;
+    bool reservationsEnabled = true;         // false: new routes -> 503 reservations_disabled (backend flag off)
+    bool leasesEnabled = true;               // false: claim/renew/relinquish -> 503 leases_disabled
+    struct P2pLease {
+        QJsonObject entry;                       // GET-queue shaped entry (registration.matchId, expiresAt, ...)
+        QString state = QStringLiteral("pending");   // pending|claimed|terminal
+        QString token, workerId;
+        qint64 leaseUntil = 0, nextAttemptAt = 0;
+        int attempt = 0;
+        bool quarantined = false;
+        QJsonObject terminalBody, terminalResponse;
+        QString terminalToken;
+        std::map<QString, std::pair<QString, QJsonObject>> relinquished;   // token -> (reason, response)
+    };
+    std::vector<P2pLease> p2pLeases;
+    void addP2pLeaseEntry(const QJsonObject& entry);
+    P2pLease* leaseOf(const QString& matchId);
+    struct P2pClaimRecord { QString workerId, matchId, token; QJsonObject response; };
+    std::map<QString, P2pClaimRecord> p2pClaims;        // requestId -> record
+    QByteArray claimPadding;                            // appended to claim entries (size tests)
+
 private:
     struct Account {
         QString name; qint64 coins = 500, gems = 0; int mmr = 1000;
@@ -171,6 +265,11 @@ private:
     std::map<QString, Purchase> purchases_;              // playerId + '\n' + purchaseId
     struct Use { QString sku, matchId, targetId, rulesVersion; QJsonObject response; };
     std::map<QString, Use> uses_;                        // playerId + '\n' + useId
+    bool hookTransient(NestCallback& cb, const QString& route);   // busyNext
+    void replyMaybeDropped(NestCallback cb, int status, const QJsonObject& body, const QString& route);
+    void expireIfDue(const QString& matchId);
+    void sweepLeases();
+    void leaseFinalize(const QJsonObject& body, bool reject, NestCallback cb);
 };
 
 }  // namespace bcs

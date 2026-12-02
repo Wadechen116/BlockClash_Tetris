@@ -1,4 +1,6 @@
 #include "Server.h"
+#include <QUuid>
+#include <QDir>
 #include "Common.h"
 #include "Log.h"
 #include "OpsHttp.h"
@@ -163,21 +165,32 @@ bool Server::start(QString* err) {
     }
     outbox_ = new SettlementOutbox(nest_, cfg_.spoolDir, this);
     outbox_->onSettled = [this](const QString& id, const QJsonObject& resp) { onSettled(id, resp); };
-    outbox_->onRejected = [this](const QString& id, const QString&) {
-        auto a = awaitingSettlement_.find(id);
-        if (a == awaitingSettlement_.end()) return;
-        QJsonObject m = msg("match_settled");
-        m.insert(QStringLiteral("matchId"), id);
-        m.insert(QStringLiteral("results"), QJsonArray());
-        m.insert(QStringLiteral("rejected"), true);
-        for (const QString& p : a->second) sendTo(p, m);
-        awaitingSettlement_.erase(a);
-    };
+    outbox_->onRejected = [this](const QString& id, const QString&) { onSettlementRejected(id); };
     if (!outbox_->init(err)) return false;
+    // The manager also runs when the flag is off but earlier reservations are still on disk:
+    // their commit/release retries and GET reconciliation must never be dropped. Only NEW
+    // matches are gated by item-reservations (newMatchReservations()).
+    const QString resDir = cfg_.spoolDir + QStringLiteral("/reservations");
+    const bool leftovers = !cfg_.spoolDir.isEmpty() &&
+        !QDir(resDir).entryList({QStringLiteral("*-*-*-*-*.json")}, QDir::Files).isEmpty();
+    if (cfg_.itemReservations || leftovers) {
+        const QString gate = cfg_.itemReservations ? reservationGateError(cfg_.matchMaxSeconds, cfg_.spoolDir) : QString();
+        if (!gate.isEmpty()) { *err = gate; return false; }
+        reservations_ = new ReservationManager(nest_, resDir,
+                                               QUuid::createUuid().toString(QUuid::WithoutBraces), cfg_.matchMaxSeconds, this);
+        reservations_->onSettled = [this](const QString& id, const QJsonObject& resp) { onSettled(id, resp); };
+        reservations_->onRejected = [this](const QString& id, const QString&) { onSettlementRejected(id); };
+        if (!reservations_->init(err)) return false;
+        logInfo("item_reservations", {{QStringLiteral("workerId"), reservations_->workerId()},
+                                      {QStringLiteral("newMatches"), cfg_.itemReservations}, {QStringLiteral("recovering"), leftovers}});
+    }
     if (cfg_.p2pVerifyPollMs > 0) {
         std::map<QString, QByteArray> keys;
         if (!cfg_.p2pIssuerKeys.isEmpty()) parseIssuerKeys(cfg_.p2pIssuerKeys, &keys);
-        p2pVerifier_ = new P2pVerifier(nest_, keys, cfg_.p2pVerifyPollMs, &metrics_, this);
+        P2pLeaseOptions lease;
+        lease.enabled = cfg_.p2pVerifyLease;   // off: legacy GET pending queue, unchanged
+        lease.workerId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        p2pVerifier_ = new P2pVerifier(nest_, keys, cfg_.p2pVerifyPollMs, &metrics_, this, lease);
         p2pVerifier_->start();
     }
     if (cfg_.presenceIntervalMs > 0) {
@@ -765,7 +778,8 @@ void Server::withRules(const QString& clientIp, std::function<void(const ItemRul
 // it is never silently started without items. Items are debited per use through
 // /internal/v1/items/consume (no reservation endpoint exists yet; see NEST_CONTRACT.md proposal).
 void Server::startMatch(const MmMatch& mm) {
-    const QString matchId = newId("m_");
+    // reservation mode: matchId is a lowercase UUID (ONLINE_RESERVATIONS_V1 "Common rules")
+    const QString matchId = newMatchReservations() ? QUuid::createUuid().toString(QUuid::WithoutBraces) : newId("m_");
     QStringList ids;
     for (int t = 0; t < 2; ++t)
         for (const auto& tk : mm.teams[t]) ids << tk.members;
@@ -873,6 +887,62 @@ void Server::createRoom(const MmMatch& mm, const QString& matchId, const ItemRul
             return;
         }
     }
+    if (newMatchReservations()) {
+        const QString rerr = reservationRulesError(rules);
+        if (!rerr.isEmpty()) {
+            logError("reservation_rules_unsupported", {{QStringLiteral("matchId"), matchId}, {QStringLiteral("error"), rerr}});
+            refuseStart(mm, matchId, QStringLiteral("rules_unsupported"));
+            return;
+        }
+        // Reserve every participant's allowance atomically before play; never start on a
+        // failed/unknown reservation and never fall back to the legacy consume path.
+        QJsonArray ps;
+        for (size_t i = 0; i < players.size(); ++i) {
+            QJsonArray items;
+            for (const auto& e : lo[i]) {
+                if (e.slot < 0 || e.slot > 7) {   // contract: slots 0..7 (rules index); larger catalogs are unsupported
+                    logError("reservation_slot_out_of_range", {{QStringLiteral("matchId"), matchId}, {QStringLiteral("slot"), e.slot}});
+                    refuseStart(mm, matchId, QStringLiteral("rules_unsupported"));
+                    return;
+                }
+                items.append(QJsonObject{{QStringLiteral("slot"), e.slot}, {QStringLiteral("sku"), slotSkus[i].at(e.slot)},
+                                         {QStringLiteral("uses"), e.uses}});
+            }
+            ps.append(QJsonObject{{QStringLiteral("playerId"), players[i].accountId}, {QStringLiteral("team"), players[i].team},
+                                  {QStringLiteral("items"), items}});
+        }
+        const QJsonObject body{{QStringLiteral("matchId"), matchId}, {QStringLiteral("workerId"), reservations_->workerId()},
+                               {QStringLiteral("rulesVersion"), rules.rulesVersion}, {QStringLiteral("players"), ps}};
+        rc.consume = nullptr;
+        QPointer<ReservationManager> mgr(reservations_);
+        rc.journalUse = [mgr, matchId](const QJsonObject& ev) { return mgr && mgr->appendUse(matchId, ev); };
+        ++reservesInFlight_;
+        QPointer<Server> self(this);
+        const QString rv = rules.rulesVersion;
+        reservations_->reserve(body, [self, mm, matchId, seed, players, rc, rv](bool ok, const QString& why) {
+            if (!self) return;
+            --self->reservesInFlight_;
+            if (!ok) {
+                if (why == QLatin1String("reservations_disabled") || why == QLatin1String("reservation_unavailable"))
+                    logError("reservation_route_unavailable", {{QStringLiteral("matchId"), matchId}, {QStringLiteral("why"), why},
+                                                               {QStringLiteral("msg"), QStringLiteral("fail closed; no legacy downgrade")}});
+                self->refuseStart(mm, matchId, QStringLiteral("reservation_") + why);
+                return;
+            }
+            if (self->draining_) {
+                self->reservations_->release(matchId, QStringLiteral("start_failed"));
+                self->refuseStart(mm, matchId, QStringLiteral("shutting_down"));
+                return;
+            }
+            self->launchRoom(mm, matchId, seed, players, rc, rv);
+        });
+        return;
+    }
+    launchRoom(mm, matchId, seed, players, rc, rules.rulesVersion);
+}
+
+void Server::launchRoom(const MmMatch& mm, const QString& matchId, quint64 seed, const std::vector<RoomPlayer>& players,
+                        const RoomConfig& rc, const QString& rulesVersion) {
     auto* room = new MatchRoom(matchId, mm.mode, mm.teamSize, seed, players, rc, &metrics_,
                                [this](const QString& a, const QByteArray& b) { sendRawTo(a, b); },
                                [this](const MatchOutcome& o) { onMatchFinished(o); }, this);
@@ -884,7 +954,8 @@ void Server::createRoom(const MmMatch& mm, const QString& matchId, const ItemRul
     ++metrics_.matchesStarted;
     logInfo("match_start", {{QStringLiteral("matchId"), matchId}, {QStringLiteral("mode"), mm.mode},
                             {QStringLiteral("teamSize"), mm.teamSize}, {QStringLiteral("avg0"), mm.teamAvg(0)},
-                            {QStringLiteral("avg1"), mm.teamAvg(1)}, {QStringLiteral("rulesVersion"), rules.rulesVersion}});
+                            {QStringLiteral("avg1"), mm.teamAvg(1)}, {QStringLiteral("rulesVersion"), rulesVersion},
+                            {QStringLiteral("reserved"), newMatchReservations()}});
     for (const auto& p : players) sendTo(p.accountId, room->matchFoundFor(p.accountId, false));
     room->start();
 }
@@ -906,7 +977,17 @@ void Server::onMatchFinished(const MatchOutcome& o) {
         ids << p.accountId;
     }
     QString status = QStringLiteral("none");
-    if (!o.aborted && o.players.size() >= 2) {   // aborted matches earn nothing and are not settled
+    if (reservations_ && reservations_->has(o.matchId)) {
+        // commit (durable outbox, byte-identical retries) or release; never legacy settle
+        bool committed = false;
+        if (!o.aborted && o.players.size() >= 2) {
+            awaitingSettlement_[o.matchId] = ids;
+            committed = reservations_->commit(o.matchId, settleResults, o.useEvents);
+            if (!committed) awaitingSettlement_.erase(o.matchId);
+        }
+        if (committed) status = QStringLiteral("awaiting");
+        else reservations_->release(o.matchId, draining_ ? QStringLiteral("shutdown") : QStringLiteral("aborted"));
+    } else if (!o.aborted && o.players.size() >= 2) {   // aborted matches earn nothing and are not settled
         const QJsonObject settlement{{QStringLiteral("matchId"), o.matchId}, {QStringLiteral("results"), settleResults}};
         awaitingSettlement_[o.matchId] = ids;
         outbox_->enqueue(o.matchId, settlement);
@@ -929,6 +1010,17 @@ void Server::onMatchFinished(const MatchOutcome& o) {
         rooms_.erase(it);
     }
     maybeFinishShutdown();
+}
+
+void Server::onSettlementRejected(const QString& id) {
+    auto a = awaitingSettlement_.find(id);
+    if (a == awaitingSettlement_.end()) return;
+    QJsonObject m = msg("match_settled");
+    m.insert(QStringLiteral("matchId"), id);
+    m.insert(QStringLiteral("results"), QJsonArray());
+    m.insert(QStringLiteral("rejected"), true);
+    for (const QString& p : a->second) sendTo(p, m);
+    awaitingSettlement_.erase(a);
 }
 
 void Server::onSettled(const QString& matchId, const QJsonObject& response) {
@@ -1114,7 +1206,7 @@ void Server::beginShutdown() {
 }
 
 void Server::maybeFinishShutdown() {
-    if (!draining_ || shutdownDone_ || !rooms_.empty()) return;
+    if (!draining_ || shutdownDone_ || !rooms_.empty() || reservesInFlight_ > 0) return;
     shutdownDone_ = true;
     if (shutdownTimer_) shutdownTimer_->stop();
     if (listener_) listener_->close();
@@ -1127,10 +1219,12 @@ void Server::maybeFinishShutdown() {
     if (presence_) presence_->stop(true);   // last empty snapshot, not awaited; TTL covers loss
     // give in-flight settlements a moment; anything left stays in the spool for next start
     outbox_->flushNow();
+    if (reservations_) reservations_->flushNow();
+    if (p2pVerifier_) p2pVerifier_->stop();
     auto* wait = new QTimer(this);
     const qint64 deadline = nowMs() + 5000;
     connect(wait, &QTimer::timeout, this, [this, wait, deadline]() {
-        if (outbox_->pending() == 0 || nowMs() >= deadline) {
+        if ((outbox_->pending() == 0 && (!reservations_ || reservations_->pending() == 0)) || nowMs() >= deadline) {
             wait->stop();
             logInfo("shutdown_complete", {{QStringLiteral("pendingSettlements"), outbox_->pending()}});
             emit shutdownComplete();
@@ -1152,6 +1246,8 @@ void Server::handleOps(const OpsHttpServer::Request& rq, OpsHttpServer::Respond 
     const bool read = rq.method == "GET" || rq.method == "HEAD";
     if (rq.path == "/healthz" && read) {
         if (draining_) return respond({503, "application/json", "{\"status\":\"draining\"}\n"});
+        if (reservations_ && reservations_->unspooled() > 0)
+            return respond({503, "application/json", "{\"status\":\"degraded\",\"reasons\":[\"reservation_spool_unwritable\"]}\n"});
         if (outbox_ && outbox_->degraded())   // results held in memory only: not durable
             return respond({503, "application/json", "{\"status\":\"degraded\",\"reasons\":[\"settlement_spool_unwritable\"]}\n"});
         // Presence over the contract capacity: the worker still serves players (stays 200 so it is
@@ -1224,6 +1320,9 @@ QByteArray Server::metricsText() const {
     o += renderGauge("blockclash_settlements_unspooled", "Settlements held only in memory (spool write failed)", outbox_ ? outbox_->unspooled() : 0);
     o += renderCounter("blockclash_p2p_verified_total", "P2P transcripts verified and accepted", static_cast<double>(metrics_.p2pVerified));
     o += renderCounter("blockclash_p2p_rejected_total", "P2P transcripts rejected", static_cast<double>(metrics_.p2pRejected));
+    o += renderGauge("blockclash_reservations_pending", "Online reservations not yet terminal (reserving/running/commit/release)", reservations_ ? reservations_->pending() : 0);
+    o += renderGauge("blockclash_reservations_unspooled", "Reservation records held only in memory (spool write failed)", reservations_ ? reservations_->unspooled() : 0);
+    o += renderGauge("blockclash_p2p_quarantined", "P2P verifications quarantined by the backend (lease mode stats; -1 unknown)", p2pVerifier_ ? static_cast<int>(p2pVerifier_->quarantined()) : -1);
     o += renderCounter("blockclash_p2p_unverifiable_total", "P2P transcripts left pending (worker cannot decide)", static_cast<double>(metrics_.p2pUnverifiable));
     o += renderCounter("blockclash_connections_total", "Accepted connections", static_cast<double>(metrics_.connectionsTotal));
     o += renderCounter("blockclash_connections_rejected_total", "Connections rejected by limits", static_cast<double>(metrics_.connectionsRejected));

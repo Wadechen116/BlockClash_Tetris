@@ -1,4 +1,5 @@
 #include "P2pVerifier.h"
+#include <QUuid>
 #include "CanonicalJson.h"
 #include "Common.h"
 #include "ItemRulesDoc.h"
@@ -305,10 +306,15 @@ P2pDecision verifyP2pMatch(const QJsonObject& e, const std::map<QString, QByteAr
 
 // ---------------- poller ----------------
 
-P2pVerifier::P2pVerifier(INestClient* nest, std::map<QString, QByteArray> keys, int pollMs, Metrics* metrics, QObject* parent)
+P2pVerifier::P2pVerifier(INestClient* nest, std::map<QString, QByteArray> keys, int pollMs, Metrics* metrics, QObject* parent,
+                         P2pLeaseOptions lease)
     : QObject(parent), nest_(nest), keys_(std::move(keys)), pollMs_(pollMs), metrics_(metrics), timer_(new QTimer(this)) {
+    lease_ = std::move(lease);
+    renewTimer_ = new QTimer(this);
     timer_->setInterval(pollMs_);
     connect(timer_, &QTimer::timeout, this, &P2pVerifier::pollNow);
+    renewTimer_->setInterval(lease_.renewMs);
+    connect(renewTimer_, &QTimer::timeout, this, &P2pVerifier::renew);
 }
 
 void P2pVerifier::start() {
@@ -317,6 +323,7 @@ void P2pVerifier::start() {
 }
 
 void P2pVerifier::pollNow() {
+    if (lease_.enabled) { leasePoll(); return; }
     if (inFlight_) return;
     inFlight_ = true;
     QPointer<P2pVerifier> self(this);
@@ -369,6 +376,252 @@ void P2pVerifier::post(const P2pDecision& d) {
     };
     if (d.kind == P2pDecision::Verified) nest_->p2pVerified(d.verdict, done);
     else nest_->p2pReject(d.matchId, d.reason, done);
+}
+
+// ---------------- lease mode (backend/P2P_VERIFIER_LEASE_V1.md) ----------------
+
+namespace {
+bool canonicalClaimToken(const QString& t) {
+    static const QRegularExpression re(QStringLiteral("^[A-Za-z0-9_-]{43}$"));
+    if (!re.match(t).hasMatch()) return false;
+    const QByteArray raw = QByteArray::fromBase64(t.toLatin1(), QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+    return raw.size() == 32 && raw.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals) == t.toLatin1();
+}
+bool positiveSafeInt(const QJsonValue& v, qint64 lo) {
+    if (!v.isDouble()) return false;
+    const double d = v.toDouble();
+    return d >= static_cast<double>(lo) && d <= 9007199254740991.0 && d == static_cast<double>(static_cast<qint64>(d));
+}
+bool transientResult(const NestResult& r) {
+    return r.httpStatus == 0 || r.httpStatus >= 500 || r.httpStatus == 429 || r.httpStatus == 408 || r.httpStatus == 413 ||
+           r.upstreamCode == QLatin1String("response_too_large") || r.upstreamCode == QLatin1String("bad_response");
+}
+}  // namespace
+
+qint64 P2pVerifier::backoffMs(int n, const NestResult& r) const {
+    qint64 ms = static_cast<qint64>(lease_.backoffUnitMs) * std::min<qint64>(60, qint64(1) << std::min(std::max(n - 1, 0), 6));
+    if (r.retryAfterSec > 0) ms = std::max<qint64>(ms, std::min(r.retryAfterSec, 60) * 1000LL);
+    return ms;
+}
+
+void P2pVerifier::leasePoll() {
+    if (stopped_ || claim_.active || claimInFlight_ || nowMs() < nextClaimMs_) return;   // single-flight
+    if (requestId_.isEmpty()) requestId_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    claimInFlight_ = true;
+    const qint64 sent = nowMs();
+    QPointer<P2pVerifier> self(this);
+    nest_->p2pClaim(QJsonObject{{QStringLiteral("workerId"), lease_.workerId}, {QStringLiteral("requestId"), requestId_}},
+                    [self, sent](const NestResult& r) { if (self) self->onClaim(r, sent); });
+    nest_->p2pVerificationStats([self](const NestResult& r) {
+        if (self && r.ok && positiveSafeInt(r.body.value(QStringLiteral("quarantined")), 0))
+            self->quarantined_ = r.body.value(QStringLiteral("quarantined")).toInteger();
+    });
+}
+
+void P2pVerifier::onClaim(const NestResult& r, qint64 sent) {
+    claimInFlight_ = false;
+    if (stopped_) return;
+    auto failLater = [&](bool definitive, const char* why) {
+        ++claimFailuresTotal_;
+        ++claimFailures_;
+        if (definitive) requestId_.clear();   // reconciled: the next claim uses a fresh requestId
+        nextClaimMs_ = nowMs() + backoffMs(claimFailures_, r);
+        logWarn("p2p_claim_failed", {{QStringLiteral("why"), QLatin1String(why)}, {QStringLiteral("status"), r.httpStatus},
+                                     {QStringLiteral("code"), r.upstreamCode}, {QStringLiteral("definitive"), definitive}});
+    };
+    if (!r.ok) {
+        if (r.upstreamCode == QLatin1String("leases_disabled"))
+            logError("p2p_lease_api_unavailable", {{QStringLiteral("msg"), QStringLiteral("fail closed; no tokenless fallback")}});
+        failLater(!transientResult(r), "claim_error");
+        return;
+    }
+    const QJsonValue mv = r.body.value(QStringLiteral("matches"));
+    if (!mv.isArray() || mv.toArray().size() > 1) { failLater(false, "bad_claim_response"); return; }
+    if (mv.toArray().isEmpty()) {   // confirmed empty: a fresh requestId next time
+        requestId_.clear();
+        claimFailures_ = 0;
+        return;
+    }
+    const QJsonObject e = mv.toArray().at(0).toObject();
+    const QString matchId = e.value(QStringLiteral("registration")).toObject().value(QStringLiteral("matchId")).toString();
+    const QString token = e.value(QStringLiteral("claimToken")).toString();
+    const bool tokenOk = canonicalClaimToken(token) && isValidPurchaseId(matchId);
+    const bool fieldsOk = tokenOk && e.value(QStringLiteral("workerId")).toString() == lease_.workerId &&
+                          e.value(QStringLiteral("requestId")).toString() == requestId_ &&
+                          positiveSafeInt(e.value(QStringLiteral("leaseUntil")), 1) && positiveSafeInt(e.value(QStringLiteral("attempt")), 1);
+    if (!tokenOk) { failLater(true, "bad_claim_entry"); return; }
+    claimFailures_ = 0;
+    claim_ = Claim{};
+    claim_.active = true;
+    claim_.matchId = matchId;
+    claim_.token = token;
+    claim_.gen = ++gen_;
+    claim_.leaseUntil = e.value(QStringLiteral("leaseUntil")).toInteger();
+    claim_.attempt = e.value(QStringLiteral("attempt")).toInt();
+    // conservative local view of the lease: never longer than leaseMs after we SENT the claim, and
+    // never past leaseUntil (a replayed claim response carries its original leaseUntil)
+    claim_.localDeadlineMs = std::min(sent + lease_.leaseMs, claim_.leaseUntil * 1000);
+    logInfo("p2p_claimed", {{QStringLiteral("matchId"), matchId}, {QStringLiteral("attempt"), claim_.attempt}});
+    if (!fieldsOk) {   // contract drift we cannot process: give the job back, never a verdict
+        claim_.action = Claim::Relinquish;
+        claim_.body = QJsonObject{{QStringLiteral("matchId"), matchId}, {QStringLiteral("workerId"), lease_.workerId},
+                                  {QStringLiteral("claimToken"), token}, {QStringLiteral("reason"), QStringLiteral("unsupported_worker")}};
+        finalize();
+        return;
+    }
+    renewTimer_->start(lease_.renewMs);
+    renew();
+    claim_.verifying = true;
+    QPointer<P2pVerifier> self(this);
+    const auto keys = keys_;
+    const quint64 gen = claim_.gen;
+    QThreadPool::globalInstance()->start([self, e, keys, gen]() {   // replay never blocks renewal
+        const P2pDecision d = verifyP2pMatch(e, keys);
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, gen, d]() { if (self) self->onVerified(gen, d); },
+                                  Qt::QueuedConnection);
+    });
+}
+
+void P2pVerifier::renew() {
+    if (!claim_.active || claim_.lost || claim_.action == Claim::Relinquish) return;
+    if (nowMs() >= claim_.localDeadlineMs) {   // could not renew in time: ownership must not be assumed
+        claim_.lost = true;
+        ++leaseLosses_;
+        renewTimer_->stop();
+        logWarn("p2p_lease_lost", {{QStringLiteral("matchId"), claim_.matchId}, {QStringLiteral("why"), QStringLiteral("local_deadline")}});
+        if (!claim_.verifying && !claim_.finalizing) endClaim("lease_lost");
+        return;
+    }
+    if (claim_.renewInFlight) return;
+    claim_.renewInFlight = true;
+    const qint64 sent = nowMs();
+    const quint64 gen = claim_.gen;
+    QPointer<P2pVerifier> self(this);
+    nest_->p2pRenew(QJsonObject{{QStringLiteral("matchId"), claim_.matchId}, {QStringLiteral("workerId"), lease_.workerId},
+                                {QStringLiteral("claimToken"), claim_.token}},
+                    [self, gen, sent](const NestResult& r) {
+        if (!self || self->claim_.gen != gen || !self->claim_.active) return;
+        Claim& c = self->claim_;
+        c.renewInFlight = false;
+        if (r.ok) {
+            const QJsonValue lu = r.body.value(QStringLiteral("leaseUntil"));
+            if (r.body.value(QStringLiteral("matchId")).toString() == c.matchId && positiveSafeInt(lu, 1) && lu.toInteger() >= c.leaseUntil) {
+                c.leaseUntil = lu.toInteger();
+                c.localDeadlineMs = std::max(c.localDeadlineMs, std::min(sent + self->lease_.leaseMs, c.leaseUntil * 1000));
+            } else {
+                logWarn("p2p_renew_bad_response", {{QStringLiteral("matchId"), c.matchId}});
+            }
+            return;
+        }
+        if (!transientResult(r)) {   // 409 claim_expired / 404 / 400: the lease is gone
+            if (c.lost) return;
+            c.lost = true;
+            ++self->leaseLosses_;
+            self->renewTimer_->stop();
+            logWarn("p2p_lease_lost", {{QStringLiteral("matchId"), c.matchId}, {QStringLiteral("code"), r.upstreamCode}});
+            if (!c.verifying && !c.finalizing) self->endClaim("lease_lost");
+            return;
+        }
+        QTimer::singleShot(self->lease_.backoffUnitMs, self, [self, gen]() {   // quicker retry, bounded by the local deadline
+            if (self && self->claim_.gen == gen) self->renew();
+        });
+    });
+}
+
+void P2pVerifier::onVerified(quint64 gen, const P2pDecision& d) {
+    if (gen != claim_.gen || !claim_.active) return;
+    claim_.verifying = false;
+    if (claim_.lost || nowMs() >= claim_.localDeadlineMs) {
+        if (!claim_.lost) ++leaseLosses_;
+        endClaim("lease_lost_result_discarded");   // never finalize without a live lease
+        return;
+    }
+    const QJsonObject own{{QStringLiteral("workerId"), lease_.workerId}, {QStringLiteral("claimToken"), claim_.token}};
+    if (d.kind == P2pDecision::Unverifiable || d.matchId != claim_.matchId) {
+        if (metrics_) ++metrics_->p2pUnverifiable;
+        const bool unsupported = d.reason == QLatin1String("unsupported_rules") || d.reason == QLatin1String("issuer_key_unknown") ||
+                                 d.matchId != claim_.matchId;
+        claim_.action = Claim::Relinquish;
+        claim_.body = QJsonObject{{QStringLiteral("matchId"), claim_.matchId}, {QStringLiteral("workerId"), lease_.workerId},
+                                  {QStringLiteral("claimToken"), claim_.token},
+                                  {QStringLiteral("reason"), unsupported ? QStringLiteral("unsupported_worker") : QStringLiteral("transient_failure")}};
+        logWarn("p2p_unverifiable", {{QStringLiteral("matchId"), claim_.matchId}, {QStringLiteral("reason"), d.reason}, {QStringLiteral("detail"), d.detail}});
+        renewTimer_->stop();
+    } else if (d.kind == P2pDecision::Verified) {
+        claim_.action = Claim::Verified;
+        claim_.body = d.verdict;
+        for (auto it = own.begin(); it != own.end(); ++it) claim_.body.insert(it.key(), it.value());
+    } else {
+        claim_.action = Claim::Reject;
+        claim_.body = QJsonObject{{QStringLiteral("matchId"), claim_.matchId}, {QStringLiteral("reason"), d.reason}};
+        for (auto it = own.begin(); it != own.end(); ++it) claim_.body.insert(it.key(), it.value());
+    }
+    finalize();
+}
+
+void P2pVerifier::finalize() {
+    if (!claim_.active || claim_.finalizing) return;
+    claim_.finalizing = true;
+    const quint64 gen = claim_.gen;
+    const auto action = claim_.action;
+    QPointer<P2pVerifier> self(this);
+    auto done = [self, gen, action](const NestResult& r) {
+        if (!self || self->claim_.gen != gen || !self->claim_.active) return;
+        Claim& c = self->claim_;
+        c.finalizing = false;
+        if (r.ok) {
+            if (action == Claim::Relinquish) ++self->relinquished_;
+            else {
+                ++self->posted_;
+                if (self->metrics_) ++(action == Claim::Verified ? self->metrics_->p2pVerified : self->metrics_->p2pRejected);
+            }
+            logInfo("p2p_finalized", {{QStringLiteral("matchId"), c.matchId},
+                                      {QStringLiteral("action"), action == Claim::Verified ? QStringLiteral("verified")
+                                                                : action == Claim::Reject ? QStringLiteral("reject") : QStringLiteral("relinquish")}});
+            self->endClaim("finalized");
+            return;
+        }
+        if (!transientResult(r)) {   // claim_expired, idempotency_conflict, verdict mismatch codes, 400/404
+            if (r.upstreamCode == QLatin1String("claim_expired") && action != Claim::Relinquish && !c.lost) ++self->leaseLosses_;
+            logWarn("p2p_finalize_refused", {{QStringLiteral("matchId"), c.matchId}, {QStringLiteral("status"), r.httpStatus},
+                                             {QStringLiteral("code"), r.upstreamCode}});
+            self->endClaim("definitive");
+            return;
+        }
+        ++c.postFailures;
+        if (action == Claim::Relinquish ? c.postFailures >= self->lease_.maxRelinquishAttempts
+                                        : (c.lost || nowMs() >= c.localDeadlineMs)) {
+            self->endClaim(action == Claim::Relinquish ? "relinquish_gave_up" : "lease_lost");
+            return;
+        }
+        QTimer::singleShot(self->backoffMs(c.postFailures, r), self, [self, gen]() {   // same body, same token
+            if (self && self->claim_.gen == gen && self->claim_.active) self->finalize();
+        });
+    };
+    if (action == Claim::Verified) nest_->p2pVerified(claim_.body, done);
+    else if (action == Claim::Reject) nest_->p2pRejectClaimed(claim_.body, done);
+    else nest_->p2pRelinquish(claim_.body, done);
+}
+
+void P2pVerifier::endClaim(const char* why) {
+    if (claim_.active) logInfo("p2p_claim_end", {{QStringLiteral("matchId"), claim_.matchId}, {QStringLiteral("why"), QLatin1String(why)}});
+    renewTimer_->stop();
+    claim_ = Claim{};
+    requestId_.clear();
+    nextClaimMs_ = 0;
+}
+
+void P2pVerifier::stop() {
+    stopped_ = true;
+    timer_->stop();
+    if (!lease_.enabled || !claim_.active || claim_.lost || claim_.finalizing || claim_.action != Claim::None) return;
+    claim_.gen = ++gen_;   // discard the running replay's result
+    claim_.verifying = false;
+    claim_.action = Claim::Relinquish;
+    claim_.body = QJsonObject{{QStringLiteral("matchId"), claim_.matchId}, {QStringLiteral("workerId"), lease_.workerId},
+                              {QStringLiteral("claimToken"), claim_.token}, {QStringLiteral("reason"), QStringLiteral("shutdown")}};
+    renewTimer_->stop();
+    finalize();
 }
 
 }  // namespace bcs
