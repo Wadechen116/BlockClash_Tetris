@@ -179,4 +179,13 @@ jobs:
           sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE bc_ci OWNER bc_ci;"
       - run: npm ci
       - run: npm run build
-      - run: npm test
+      - name: npm test
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee "$RUNNER_TEMP/npm-test.log"
+      - name: Surface backend test failures as annotations (logs need auth; annotations are public)
+        if: failure()
+        run: |
+          grep -nE "not ok|Error|error:|FAIL|AssertionError|ECONNREFUSED|password|permission denied" "$RUNNER_TEMP/npm-test.log" | head -40 | while IFS= read -r l; do
+            echo "::error title=backend test::${l:0:900}"
+          done
