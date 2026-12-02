@@ -11,6 +11,9 @@ set_target_properties(bc_client_tests PROPERTIES AUTOMOC ON)
 target_include_directories(bc_client_tests PRIVATE ${_cs})
 target_compile_definitions(bc_client_tests PRIVATE BC_TICKET_KEYRING="" BC_TEST_VECTORS_DIR="${PROJECT_SOURCE_DIR}/backend/test-vectors")
 target_link_libraries(bc_client_tests PRIVATE bc_sodium bc_core bc_protocol Qt6::Test Qt6::Qml Qt6::Network Qt6::WebSockets Qt6::Multimedia Qt6::Gui)
+if(WIN32)
+  target_link_libraries(bc_client_tests PRIVATE ole32)   # AudioManager.cpp: CoInitializeEx on the sfx thread
+endif()
 add_test(NAME bc_client_tests COMMAND bc_client_tests)
 # per-test-function timeout (QTest) + whole-suite timeout (CTest) so a hang fails fast with the case name
 set_tests_properties(bc_client_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTEST_FUNCTION_TIMEOUT=30000" TIMEOUT 180)
@@ -47,6 +50,9 @@ set_target_properties(bc_audio_tests PROPERTIES AUTOMOC ON)
 target_include_directories(bc_audio_tests PRIVATE ${_cs})
 target_compile_definitions(bc_audio_tests PRIVATE BC_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_link_libraries(bc_audio_tests PRIVATE Qt6::Test Qt6::Multimedia Qt6::Gui Qt6::Qml)
+if(WIN32)
+  target_link_libraries(bc_audio_tests PRIVATE ole32)
+endif()
 add_test(NAME bc_audio_tests COMMAND bc_audio_tests)
 set_tests_properties(bc_audio_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTEST_FUNCTION_TIMEOUT=60000" TIMEOUT 120)
 
@@ -75,3 +81,14 @@ target_compile_definitions(bc_p2p_parity_tests PRIVATE BC_TICKET_KEYRING="")
 target_link_libraries(bc_p2p_parity_tests PRIVATE bc_sodium bc_core bc_protocol Qt6::Test Qt6::Qml Qt6::Network Qt6::WebSockets Qt6::Gui)
 add_test(NAME bc_p2p_parity_tests COMMAND bc_p2p_parity_tests)
 set_tests_properties(bc_p2p_parity_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTEST_FUNCTION_TIMEOUT=120000" TIMEOUT 240)
+
+# I-26: export V2/V3 finalStateHash vectors with full stateBytes to tests/vectors/p2p_final_state_v1.json
+# (Codex Node verifier input); MatchSim-only, asserts the hashes documented in docs/PROTOCOL.md.
+add_executable(bc_state_vectors_tests ${PROJECT_SOURCE_DIR}/tests/client/tst_state_vectors.cpp
+  ${_ss}/MatchSim.cpp ${_ss}/MatchSim.h ${_ss}/GarbageRouter.cpp ${_ss}/GarbageRouter.h ${_ss}/Common.cpp ${_ss}/Common.h)
+set_target_properties(bc_state_vectors_tests PROPERTIES AUTOMOC ON)
+target_include_directories(bc_state_vectors_tests PRIVATE ${_ss})
+target_compile_definitions(bc_state_vectors_tests PRIVATE BC_VECTORS_DIR="${PROJECT_SOURCE_DIR}/tests/vectors")
+target_link_libraries(bc_state_vectors_tests PRIVATE bc_core bc_protocol Qt6::Test Qt6::Network Qt6::WebSockets)
+add_test(NAME bc_state_vectors_tests COMMAND bc_state_vectors_tests)
+set_tests_properties(bc_state_vectors_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTEST_FUNCTION_TIMEOUT=60000" TIMEOUT 120)

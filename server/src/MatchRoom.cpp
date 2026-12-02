@@ -347,7 +347,8 @@ void MatchRoom::tickOnce() {
                                {QStringLiteral("from"), players_[static_cast<size_t>(e.from)].accountId},
                                {QStringLiteral("to"), players_[static_cast<size_t>(e.to)].accountId},
                                {QStringLiteral("lines"), e.lines}, {QStringLiteral("frame"), f},
-                               {QStringLiteral("holeSeed"), static_cast<qint64>(e.holeSeed)}}));
+                               {QStringLiteral("holeSeed"), static_cast<qint64>(e.holeSeed)},
+                               {QStringLiteral("readyFrame"), e.readyFrame}}));   // I-31
         } else if (e.kind == SimEvent::Effect) {
             broadcast(toBytes({{QStringLiteral("t"), QStringLiteral("effect")}, {QStringLiteral("matchId"), id_},
                                {QStringLiteral("frame"), f}, {QStringLiteral("kind"), effectKindName(e.effect)},

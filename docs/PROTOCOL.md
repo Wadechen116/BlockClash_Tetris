@@ -39,7 +39,8 @@
 - C→S `input {matchId, frame, keys}`：keys 為位元遮罩（見 core `InputBits`）
 - S→C `snap {matchId, frame, players:[{playerId, board:"base64 200 bytes", piece, px, py, pr, hold, next:[...], score, lines, pendingGarbage, alive, connected, shield, previewHidden, holdLocked, boardShake}]}` 每 3 tick 一次
   （`px py pr`＝目前方塊原點與旋轉；`shield`＝剩餘護盾行數）
-- S→C `garbage {matchId, from, to, lines, frame, holeSeed}`（frame＝生效 tick，holeSeed 由伺服器決定，雙方決定性一致）
+- S→C `garbage {matchId, from, to, lines, frame, holeSeed, readyFrame?}`（frame＝產生垃圾行的 tick，holeSeed 由伺服器決定，雙方決定性一致）
+  - `readyFrame`（I-31，附加欄位，選填）：接收者盤面在伺服器上收到這筆垃圾行時的 step 數，也就是「接收者第 readyFrame−1 次 step 之後、第 readyFrame 次 step 之前」套用。`MatchSim::step` 依玩家索引順序 step 並立即路由，所以接收者索引大於攻擊者時 `readyFrame = frame`，小於攻擊者時（該 tick 已先 step）`readyFrame = frame + 1`（`MatchSim::garbageReadyFrame`）。值只能是 `frame` 或 `frame+1`，其他值解析器拒收；缺少時（舊伺服器）視為 `frame`。用戶端預測以 `readyFrame` 為鍵，與伺服器逐幀一致（測試：`bc_p2p_parity_tests::onlineGarbagePredictionMatchesMatchSim`、`tst_server_units::garbageReadyFrameField`）。
 - C→S `item_use {matchId, frame, slot, target?}`：只送意圖；伺服器先驗證，再向後端扣除一個道具（`/internal/v1/items/consume`，每次使用有唯一 useId），扣除成功後於下一個 tick 生效 → S→C `effect {matchId, frame, kind, from, to, durationFrames, lines, rejected}`；或 error `item_rejected`（`msg`：`cooldown` `no_uses_left` `no_such_slot` `bad_target` `not_alive` `stale_frame` `item_pending`（同一格前次使用仍在處理）`item_unavailable`（後端扣除失敗）`items_disabled` `rate_limited`）。同一次使用絕不重複生效。所有模式（casual／ranked／party／P2P）皆可使用道具。
 - 垃圾行目標、`holeSeed`、道具效果種子由 core `blockclash/MatchRules.h`（`GarbageRouter`、`garbageHoleSeed`、`itemEffectSeed`）決定；伺服器、P2P 與重播驗證必須呼叫同一實作。
 - `effect` 欄位：`frame` = 伺服器在第 f 幀 step 之前套用（MatchSim::useItem）；`lines` = InstantGarbage 行數（其他為 0）；`rejected` = 目標的 core 拒絕（盤面未變）。`lines`、`rejected` 為必填（protocol 解析器嚴格檢查）。用戶端預測模式會把作用於自己的效果在第 f 幀 step 前套用到本地預測（必要時回溯重播），再以 snap 比對；`instant_garbage`（洞位種子需伺服器玩家索引，協定未定義）、與 core 表不一致的持續時間、超出回溯視窗的效果改為伺服器權威渲染（I-19）。

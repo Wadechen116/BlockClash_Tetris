@@ -3,6 +3,7 @@
 #include "AudioManager.h"
 #include <QDir>
 #include <QDirIterator>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -88,9 +89,17 @@ private slots:
             e->setSource(it.value());
             fx << e;
         }
-        QTRY_VERIFY_WITH_TIMEOUT(std::all_of(fx.begin(), fx.end(), [](QSoundEffect* e) {
-            return e->status() == QSoundEffect::Ready || e->status() == QSoundEffect::Error; }), 30000);
-        for (auto* e : fx) QVERIFY2(e->status() == QSoundEffect::Ready, qPrintable(e->objectName() + " " + e->source().toString()));
+        // I-32: bounded; on timeout the message names every id still loading and its status. Ready/Error is decode
+        // only (QSample), so this never depends on a free audio output device.
+        auto pending = [&] {
+            QStringList out;
+            for (auto* e : fx) if (e->status() != QSoundEffect::Ready && e->status() != QSoundEffect::Error)
+                out << QStringLiteral("%1(status=%2)").arg(e->objectName()).arg(int(e->status()));
+            return out;
+        };
+        QTRY_VERIFY2_WITH_TIMEOUT(pending().isEmpty(), qPrintable("not settled: " + pending().join(',')), 30000);
+        for (auto* e : fx) QVERIFY2(e->status() == QSoundEffect::Ready,
+                                    qPrintable(e->objectName() + " status=" + QString::number(int(e->status())) + " " + e->source().toString()));
         qDeleteAll(fx);
     }
 
@@ -138,22 +147,42 @@ private slots:
         am.setDangerLoop(true); am.setDangerLoop(true); am.setLooping("sfx.danger", true);
         QCOMPARE(changed.count(), 1);
         QCOMPARE(am.loopInstanceCountForTest(), 1);
-        QSoundEffect* e = am.loopInstanceForTest("sfx.danger");
-        QVERIFY(e); QCOMPARE(e->loopCount(), int(QSoundEffect::Infinite));
+        AudioManager::LoopInfo e = am.loopInstanceForTest("sfx.danger");
+        QVERIFY(e.exists); QCOMPARE(e.loopCount, int(QSoundEffect::Infinite));
         QVERIFY(am.dangerLoop());
         am.play("sfx.danger");   // one-shot play of a looping id is refused: still one instance
         QCOMPARE(am.loopInstanceCountForTest(), 1);
-        QTRY_VERIFY_WITH_TIMEOUT(e->status() == QSoundEffect::Ready || e->status() == QSoundEffect::Error, 10000);
-        QCOMPARE(e->status(), QSoundEffect::Ready);
+        // bounded; failure names the id and its last status (decode readiness, not device availability)
+        QTRY_VERIFY2_WITH_TIMEOUT((e = am.loopInstanceForTest("sfx.danger")).status == QSoundEffect::Ready || e.status == QSoundEffect::Error,
+                                  qPrintable("sfx.danger status=" + QString::number(e.status)), 10000);
+        QCOMPARE(e.status, int(QSoundEffect::Ready));
         am.setDangerLoop(false);
-        QVERIFY(!am.dangerLoop()); QVERIFY(!e->isPlaying());
+        QVERIFY(!am.dangerLoop()); QVERIFY(!am.loopInstanceForTest("sfx.danger").playing);
         QCOMPARE(changed.count(), 2);
         am.setDangerLoop(true);
-        QCOMPARE(am.loopInstanceForTest("sfx.danger"), e);   // reused, not duplicated
+        QCOMPARE(am.loopInstanceForTest("sfx.danger").instance, e.instance);   // reused, not duplicated
         am.reload();                                         // a reload restarts loops that were on, still one instance
         QVERIFY(am.dangerLoop()); QCOMPARE(am.loopInstanceCountForTest(), 1);
         am.setLooping("sfx.lock", true);                     // non-looping id: ignored
         QVERIFY(!am.isLooping("sfx.lock")); QCOMPARE(am.loopInstanceCountForTest(), 1);
+    }
+
+    // I-32: destroying an AudioManager while its samples are still loading must settle the loads (bounded) first;
+    // Qt 6.5's QSampleCache otherwise deadlocks in its static destructor at process exit when the loader thread is
+    // still running (reproduced: hung process, main thread in ~QSampleCache -> QThread::wait -> sendPostedEvents).
+    void destroyWhileLoadingSettles() {
+        qputenv("BLOCKCLASH_ASSETS", QByteArray(BC_SOURCE_DIR "/assets"));
+        for (int round = 0; round < 5; ++round) {
+            QElapsedTimer t; t.start();
+            {
+                AudioManager am;
+                am.reload(); am.setDangerLoop(true); am.play("sfx.lock");
+            }   // destructor: settle(3000) + sfx thread stop
+            QVERIFY2(t.elapsed() < 7000, qPrintable(QStringLiteral("round %1 took %2 ms").arg(round).arg(t.elapsed())));
+        }
+        AudioManager am;
+        QVERIFY2(am.settle(10000), qPrintable("not settled: " + am.unsettledForTest().join(',')));
+        QVERIFY(am.unsettledForTest().isEmpty());
     }
 
     void lockHasPreloadedVariants() {

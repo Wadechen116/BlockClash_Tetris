@@ -55,6 +55,9 @@ qt_add_qml_module(BlockClash
 target_include_directories(BlockClash PRIVATE src)
 target_compile_definitions(BlockClash PRIVATE BC_TICKET_KEYRING="${BC_TICKET_KEYRING}" BC_SOURCE_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 target_link_libraries(BlockClash PRIVATE bc_sodium bc_core bc_protocol Qt6::Quick Qt6::WebSockets Qt6::Network Qt6::Multimedia)
+if(WIN32)
+  target_link_libraries(BlockClash PRIVATE ole32)   # AudioManager sfx thread initializes COM (I-32)
+endif()
 set_target_properties(BlockClash PROPERTIES WIN32_EXECUTABLE ON MACOSX_BUNDLE ON)
 
 # i18n: source strings are zh_TW; en / zh_CN / th / vi / ja / ko / ru in i18n/blockclash_<lang>.ts (language chosen from the

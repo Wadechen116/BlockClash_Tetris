@@ -139,6 +139,14 @@ private slots:
     void misc() {
         auto g = parseGarbage(garbage("m", "a", "b", 4, 120, 0xFFFFFFFFu)); QVERIFY(g); QCOMPARE(g->lines, 4); QCOMPARE(g->holeSeed, 0xFFFFFFFFu); QCOMPARE(g->frame, 120);
         QVERIFY(!parseGarbage(garbage("m", "a", "b", -1, 1, 1)));
+        // I-31 readyFrame: optional (absent -> frame), must be frame or frame+1
+        QCOMPARE(parseGarbage(garbage("m", "a", "b", 4, 120, 1))->readyFrame, qint64(-1));
+        QCOMPARE(parseGarbage(garbage("m", "a", "b", 4, 120, 1))->effectiveReadyFrame(), qint64(120));
+        QCOMPARE(parseGarbage(garbage("m", "a", "b", 4, 120, 1, 121))->effectiveReadyFrame(), qint64(121));
+        QCOMPARE(parseGarbage(garbage("m", "a", "b", 4, 120, 1, 120))->readyFrame, qint64(120));
+        QVERIFY(!parseGarbage(garbage("m", "a", "b", 4, 120, 1, 122)));
+        QVERIFY(!parseGarbage(garbage("m", "a", "b", 4, 120, 1, 119)));
+        { QJsonObject bad = garbage("m", "a", "b", 4, 120, 1); bad.insert("readyFrame", "121"); QVERIFY(!parseGarbage(bad)); }
         MatchEnd e; e.matchId = "m"; e.winnerTeam = 1; e.settlement = "awaiting"; e.results = {{"a", 1, true}};
         auto er = parseMatchEnd(matchEnd(e)); QVERIFY(er); QCOMPARE(er->settlement, QString("awaiting")); QVERIFY(er->results[0].forfeited);
         auto badEnd = matchEnd(e); badEnd.insert("settlement", "paid"); QVERIFY(!parseMatchEnd(badEnd));

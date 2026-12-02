@@ -5,6 +5,9 @@
 // Also pins the cross-language finalStateHash vectors recorded in docs/PROTOCOL.md (I-26).
 #include "GameSession.h"
 #include "MatchSim.h"
+#include "NetClient.h"
+#include <blockclash/Protocol.h>
+#include <deque>
 #include <QtTest>
 #include <blockclash/Sha256.h>
 
@@ -98,6 +101,74 @@ private slots:
         QCOMPARE(verifierHash, QStringLiteral("efc4564e3a6543493596b5311b7ca834c69b20bd95c9d32951ee7a65c6a2b921"));
         qInfo("parity match: finalFrame=%d winnerTeam=%d garbageFrames=%d finalStateHash=%s", f, sim.winnerTeam(), garbageFrames,
               qPrintable(verifierHash));
+    }
+
+    // I-31: ONLINE prediction parity. 2v2 in MatchSim index order a(0, team 1), me(1, team 0), c(2, team 1),
+    // d(3, team 0); the two enemy Expert CPUs attack while "me" and ally d idle (keys 0, as the client's local input in this test). Garbage from c (index 2 > 1) reaches me
+    // after my step in that tick (readyFrame = frame+1); garbage from a (index 0 < 1) before it (readyFrame = frame).
+    // Messages are built from the MatchSim events exactly as MatchRoom::tickOnce sends them and delivered with
+    // `lag` ticks of latency (rollback path). The predicted state must equal MatchSim's for player 1 at every
+    // frame where nothing is in flight, snaps must never mismatch, and without readyFrame (pre-I-31) it must diverge.
+private:
+    struct OnlineRun { bool readyFrameOk = true; int compared = 0, early = 0, late = 0, divergedAt = -1, rollbacks = 0, mismatches = 0; bool authoritative = false; };
+    OnlineRun runOnline(bool sendReadyFrame, int lag) {
+        OnlineRun r;
+        const quint64 seed = 9001;
+        const QStringList ids = {"a", "me", "c", "d"};
+        NetClient net; GameSession gs; gs.setNet(&net);
+        proto::MatchFound mf; mf.matchId = "m31"; mf.seed = seed; mf.teamSize = 2; mf.youId = "me"; mf.youTeam = 0; mf.youSlot = 0;
+        mf.players = {{"a", "A", 1, 0}, {"me", "Me", 0, 0}, {"c", "C", 1, 1}, {"d", "D", 0, 1}};
+        net.injectMessage(QString::fromUtf8(proto::toBytes(proto::matchFound(mf))));
+        if (gs.mode() != int(GameSession::Online)) return r;
+        bcs::MatchSim sim(seed, {1, 0, 1, 0}, GarbageStrategy::Rotate);
+        CpuPlayer ca(CpuPlayer::Difficulty::Expert, 5), cc(CpuPlayer::Difficulty::Expert, 6);
+        std::deque<std::pair<int, QByteArray>> inFlight;   // (deliver at tick, message)
+        for (int t = 0; t < 6000 && !sim.finished() && sim.alive(1); ++t) {
+            const quint16 k0 = ca.nextInput(sim.game(0)), k2 = cc.nextInput(sim.game(2));
+            std::vector<bcs::SimEvent> ev;
+            sim.step({k0, 0, k2, 0}, &ev);   // MatchRoom::tickOnce: f = frame before step
+            for (const auto& e : ev) {
+                if (e.kind != bcs::SimEvent::Garbage || e.to != 1) continue;
+                if (e.readyFrame != (e.from > e.to ? qint64(t) + 1 : qint64(t))) r.readyFrameOk = false;
+                (e.readyFrame == t ? r.early : r.late)++;
+                inFlight.emplace_back(t + lag, proto::toBytes(proto::garbage("m31", ids[e.from], ids[e.to], e.lines, t, e.holeSeed,
+                                                                             sendReadyFrame ? e.readyFrame : -1)));
+            }
+            gs.advanceFrames(1);   // client count t+1
+            while (!inFlight.empty() && inFlight.front().first <= t) { net.injectMessage(QString::fromUtf8(inFlight.front().second)); inFlight.pop_front(); }
+            if (!inFlight.empty() || gs.authoritative()) continue;
+            ++r.compared;
+            if (gs.stateBytesForTest(0) != qb(sim.game(1).stateBytes())) { r.divergedAt = t + 1; break; }
+            if ((t + 1) % 30 == 0) {   // the server's own snap of my field: the client's real fallback check
+                proto::Snap sn; sn.matchId = "m31"; sn.frame = t + 1;
+                proto::SnapPlayer sp; sp.playerId = "me";
+                sp.board = QByteArray(reinterpret_cast<const char*>(sim.game(1).board().data()), kCols * kRows);
+                sn.players = {sp};
+                net.injectMessage(QString::fromUtf8(proto::toBytes(proto::snap(sn))));
+            }
+        }
+        r.rollbacks = gs.rollbacks(); r.mismatches = gs.mismatches(); r.authoritative = gs.authoritative();
+        gs.quit();
+        return r;
+    }
+private slots:
+    void onlineGarbagePredictionMatchesMatchSim() {
+        for (int lag : {0, 4}) {
+            const OnlineRun r = runOnline(true, lag);
+            qInfo("I-31 lag=%d compared=%d early(readyFrame=f)=%d late(readyFrame=f+1)=%d rollbacks=%d mismatches=%d", lag,
+                  r.compared, r.early, r.late, r.rollbacks, r.mismatches);
+            QVERIFY(r.readyFrameOk);
+            QVERIFY2(r.divergedAt < 0, qPrintable(QStringLiteral("lag %1: prediction diverged from MatchSim at frame %2").arg(lag).arg(r.divergedAt)));
+            QVERIFY2(r.early >= 2 && r.late >= 2, qPrintable(QStringLiteral("both orders must be exercised: early %1 late %2").arg(r.early).arg(r.late)));
+            QVERIFY(r.compared > 300);
+            QCOMPARE(r.mismatches, 0);
+            QVERIFY(!r.authoritative);
+            QVERIFY(r.rollbacks >= r.early + r.late);   // every delivery of an already-simulated frame rolls back
+        }
+        // sensitivity: the same match without readyFrame (pre-I-31 wire) applies the f+1 garbage one frame early
+        const OnlineRun old = runOnline(false, 0);
+        qInfo("I-31 pre-fix wire (no readyFrame): divergedAt=%d authoritative=%d mismatches=%d", old.divergedAt, int(old.authoritative), old.mismatches);
+        QVERIFY2(old.divergedAt >= 0 || old.authoritative || old.mismatches > 0, "pre-I-31 behaviour should diverge in this scripted match");
     }
 
     // I-26 cross-language vectors (docs/PROTOCOL.md "P2P finalStateHash"). Changing any of these hex values

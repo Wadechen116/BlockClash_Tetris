@@ -323,3 +323,16 @@ core/ (純 C++17 決定性遊戲核心，三端共用)        backend/ (NestJS�
 - **水平擴展（I-15）**：只寫設計 `server/docs/SCALING.md`（gateway／worker／matchmaker 角色、佇列持有者三方案比較、matchId → worker 黏著路由、presence 合併、故障處理與 fencing token、協定與 backend 需改之處），第 8 節列出 7 項待決事項。
 - **回歸**：`build-claude-server-win`（BC_WERROR=ON）建置無警告，ctest 8/8 通過（含 tst_server_units、tst_server_integration）。
 
+
+## 2026-12-02 Codex 061–063 小項：P2P DAS／ARR 提示、狀態向量匯出、SCALING 事實修正
+- **DAS／ARR（延遲自動移動／自動重複速率，Delayed Auto Shift／Auto Repeat Rate）提示**：v1 驗證器以預設值重播，DAS／ARR 不在簽章紀錄中，所以有票證（道具）的 P2P 固定使用標準值。`P2PScreen.qml` 加提示「P2P 道具對戰使用標準 DAS/ARR…」，`SettingsScreen.qml` 在 DAS／ARR 滑桿下加註；8 個 .ts 都有完整翻譯。設定不被覆寫：`GameSession` 只讀 `KeyInput::das()/arr()`（無 setDas／setArr 呼叫），未另加測試以免動到 GameSession（另一工作進行中）。
+- **狀態向量（I-26）**：新增 `tests/client/tst_state_vectors.cpp`（`bc_state_vectors_tests`），以 server `MatchSim`（重播驗證器）重建 V2（rulesVersion 0、無道具）與 V3（bc-rules-1 道具、CPU 對戰至 5586 幀），斷言 docs/PROTOCOL.md 的雜湊後寫出 `tests/vectors/p2p_final_state_v1.json`。Node `tests/codex/check-state-digest.mjs` 對兩筆皆 PASS（長度 601/605、713/726）。
+- **SCALING.md（I-15）**：結算端點更正為 `/internal/v1/matches/settle`、`matches/commit` 標為提案；說明 presence 收集器為 Nest 行程本機，多副本需共享收集器或路由；第 8 節每項加「建議（Codex 062/063）」。
+- **回歸**：`client\build_win.bat` BUILD_OK，ctest 10/10 通過。
+
+
+## 2026-12-02 音訊測試偶發逾時（I-32）與線上垃圾行時序（I-31）
+- **I-32 根因（親自重現）**：讀 Qt 6.5.1 原始碼 `qsamplecache_p.cpp`：全域 `QSampleCache` 解構子會鎖 mutex 後 `QThread::wait()` 載入執行緒。行程結束時若仍有樣本在載入，Windows ExitProcess 已終止該執行緒，主執行緒在 `QThreadPrivate::finish → sendPostedEvents` 等一個永遠不會釋放的 mutex。以獨立壓力程式（建立／刪除 QSoundEffect 後立即結束）60 次中重現 1 次，gdb 附加取得此堆疊。測試中對應路徑是 `dangerLoopSingleInstance` 結尾的 `reload()` 後立刻結束。原測試的 QTRY 等待本來就有上限（30 s／10 s），且在測試函式外的掛住不受 `QTEST_FUNCTION_TIMEOUT` 管，所以表現為 ctest 120 s 逾時。
+- **修正**：`AudioManager` 的 QSoundEffect 全部移到 `SfxEngine`（專用執行緒 `BlockClash-Sfx`，啟動時 `CoInitializeEx(STA)`，因 Qt 的 QWindowsResampler 要求 STA），UI 執行緒只投遞請求，所以 WASAPI 開裝置（`IMMDevice::Activate`／`IAudioClient::Initialize`）不會卡 UI；解構時 `settle(3000)` 等載入完成再刪除、執行緒 `wait(3000)`，逾時只記錄警告、不阻塞。測試：所有等待有上限並列出 id＋status；新增 `destroyWhileLoadingSettles`（5 輪建構後立即解構）。`qt.multimedia*` 日誌確認工作執行緒上的 QAudioSink 進入 ActiveState。
+- **I-31**：協定附加 `garbage.readyFrame`（見 PROTOCOL.md），伺服器 `MatchSim::garbageReadyFrame` 計算並放進 `SimEvent`，`MatchRoom` 廣播；用戶端 `onGarbage` 以 readyFrame 為鍵。新測試：client 2v2 線上預測逐幀等於 MatchSim（兩種索引順序、延遲 0／4 tick、snap 比對），server 驗證 MatchRoom 廣播欄位，protocol 驗證範圍。
+- **回歸**：見最終報告（client build_win.bat、server bo.bat／ct.bat）。

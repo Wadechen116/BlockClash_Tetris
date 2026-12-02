@@ -119,6 +119,7 @@ Item {
                 Text { text: qsTr("ARR（自動重複速率）：%1 幀").arg(keys.arr); color: Theme.text; Layout.preferredWidth: 260; wrapMode: Text.Wrap }
                 Slider { Layout.fillWidth: true; from: 0; to: 10; stepSize: 1; value: keys.arr; onMoved: keys.arr = value }
             }
+            Text { text: qsTr("註：P2P 道具對戰固定使用標準 DAS/ARR，此處設定不受影響"); color: Theme.textDim; font.pixelSize: 12; wrapMode: Text.Wrap; Layout.fillWidth: true }
             NeonButton { text: qsTr("恢復預設按鍵"); glow: Theme.textDim; Layout.fillWidth: true; onClicked: keys.resetBindings() }
 
             Text { text: qsTr("音效與震動"); color: Theme.accent; font.pixelSize: 18; Layout.topMargin: 8 }

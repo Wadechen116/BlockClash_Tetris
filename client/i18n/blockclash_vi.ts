@@ -809,6 +809,10 @@
         <source>返回</source>
         <translation>Quay lại</translation>
     </message>
+    <message>
+        <source>P2P 道具對戰使用標準 DAS/ARR，你的自訂設定僅用於其他模式</source>
+        <translation>Trận P2P có vật phẩm dùng DAS/ARR tiêu chuẩn; cài đặt riêng của bạn chỉ áp dụng cho các chế độ khác</translation>
+    </message>
 </context>
 <context>
     <name>P2PSession</name>
@@ -1376,6 +1380,10 @@
     <message>
         <source>新手教學</source>
         <translation>Hướng dẫn</translation>
+    </message>
+    <message>
+        <source>註：P2P 道具對戰固定使用標準 DAS/ARR，此處設定不受影響</source>
+        <translation>Lưu ý: trận P2P có vật phẩm luôn dùng DAS/ARR tiêu chuẩn; cài đặt này không bị thay đổi</translation>
     </message>
 </context>
 <context>

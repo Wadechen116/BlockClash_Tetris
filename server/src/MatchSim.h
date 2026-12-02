@@ -19,6 +19,7 @@ struct SimEvent {
     int durationFrames = 0;
     blockclash::ApplyResult apply = blockclash::ApplyResult::Applied;
     uint32_t holeSeed = 0;
+    qint64 readyFrame = 0;   // Garbage: receiver step count at which it was queued (see MatchSim::garbageReadyFrame)
 };
 
 QString effectKindName(blockclash::EffectKind k);   // protocol strings (gravity_up, ...)
@@ -57,6 +58,10 @@ public:
     int itemUsesConsumed(int p) const;
     uint32_t combinedHash() const;
     static uint32_t holeSeed(uint64_t matchSeed, qint64 frame, int from, int to);
+    // I-31: step() steps players in index order and routes each attack immediately, so garbage produced in tick
+    // `frame` by `from` reaches a receiver that steps later in the tick (to > from) before its step `frame`, and a
+    // receiver that already stepped (to < from) only before its step frame+1. Sent as garbage.readyFrame.
+    static qint64 garbageReadyFrame(qint64 frame, int from, int to) { return to < from ? frame + 1 : frame; }
 
 private:
     void checkFinished();

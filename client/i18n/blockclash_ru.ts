@@ -809,6 +809,10 @@
         <source>返回</source>
         <translation>Назад</translation>
     </message>
+    <message>
+        <source>P2P 道具對戰使用標準 DAS/ARR，你的自訂設定僅用於其他模式</source>
+        <translation>В P2P-матчах с предметами используются стандартные DAS/ARR; ваши настройки действуют только в других режимах</translation>
+    </message>
 </context>
 <context>
     <name>P2PSession</name>
@@ -1376,6 +1380,10 @@
     <message>
         <source>新手教學</source>
         <translation>Обучение</translation>
+    </message>
+    <message>
+        <source>註：P2P 道具對戰固定使用標準 DAS/ARR，此處設定不受影響</source>
+        <translation>Примечание: в P2P-матчах с предметами всегда используются стандартные DAS/ARR; эти настройки не изменяются</translation>
     </message>
 </context>
 <context>

@@ -581,7 +581,8 @@ void GameSession::onMatchFound(const P::MatchFound& m) {
 }
 // Online model (see client/README notes in docs/ISSUES.md):
 //  * frame counts are "steps completed"; input{frame:f} carries the keys for step f (0-based);
-//    garbage{frame:f} is queued right after step f-1 completes (i.e. when the count reaches f);
+//    garbage{frame:f, readyFrame:r} is queued on our field right after our step r-1 completes (count reaches r);
+//    r = f, or f+1 when the attacker's player index is higher than ours (MatchSim steps in index order, I-31);
 //    snap{frame:S} shows the state after S steps.
 //  * Predict mode: we simulate our own field locally from the match seed. Garbage that arrives for a
 //    frame we already simulated triggers a rollback to the confirmed copy + replay of logged inputs.
@@ -705,9 +706,12 @@ void GameSession::onSnap(const P::Snap& s) {
 void GameSession::onGarbage(const P::GarbageMsg& g) {
     if (mode_ != Online || !running_ || g.matchId != matchId_ || g.to != myId_ || games_.empty() || g.lines <= 0) return;
     if (authoritative_) return;   // shown via snaps
-    if (g.frame < confFrame_ + 1) { setAuthoritative(true); return; }   // older than our rollback window
-    garbageEvents_.emplace(g.frame, std::make_pair(g.lines, g.holeSeed));
-    if (g.frame > qint64(frame_)) return;   // future: applied when we reach it
+    // I-31: key by the receiver step count at which the server queued it (garbage.readyFrame: frame, or frame+1 when
+    // the attacker has a higher player index than us and we had already stepped in that tick); old servers omit it.
+    const qint64 ready = g.effectiveReadyFrame();
+    if (ready < confFrame_ + 1) { setAuthoritative(true); return; }   // older than our rollback window
+    garbageEvents_.emplace(ready, std::make_pair(g.lines, g.holeSeed));
+    if (ready > qint64(frame_)) return;   // future: applied when we reach it
     replayPrediction();   // rollback + replay from the confirmed copy
 }
 void GameSession::onEffect(const P::EffectMsg& e) {

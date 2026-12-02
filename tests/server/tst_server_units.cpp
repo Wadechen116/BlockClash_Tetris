@@ -528,6 +528,62 @@ private slots:
         QVERIFY(rooms[0]->ticksDone() > before);
     }
 
+    // I-31: garbage.readyFrame. MatchSim::step steps players in index order, so garbage made in tick f reaches a
+    // receiver with a lower index than the attacker only before its step f+1. The room's broadcast must carry
+    // readyFrame = f (to > from) or f+1 (to < from), equal to an independent MatchSim fed the same inputs.
+    void garbageReadyFrameField() {
+        QCOMPARE(MatchSim::garbageReadyFrame(10, 0, 1), qint64(10));
+        QCOMPARE(MatchSim::garbageReadyFrame(10, 2, 1), qint64(11));
+        // 2v2 in index order: p0 (team 1, CPU), p1 (team 0, idle), p2 (team 1, CPU), p3 (team 0, idle)
+        std::vector<RoomPlayer> ps;
+        const int team[4] = {1, 0, 1, 0};
+        for (int i = 0; i < 4; ++i) ps.push_back({QStringLiteral("p%1").arg(i), QStringLiteral("P%1").arg(i), team[i], i / 2, {}});
+        RoomConfig rc;
+        rc.maxInputsPerSec = 1000000;   // ticks run back-to-back here: no real-time rate cap
+        rc.snapEvery = 1000000;
+        QList<QJsonObject> garbage;
+        bool done = false;
+        MatchRoom room(QStringLiteral("m_rf"), QStringLiteral("party"), 2, 31, ps, rc, nullptr,
+                       [&](const QString& acc, const QByteArray& b) {
+                           if (acc != QStringLiteral("p1") || !b.contains("\"garbage\"")) return;
+                           garbage << QJsonDocument::fromJson(b).object();
+                       },
+                       [&](const MatchOutcome&) { done = true; });
+        MatchSim mirror(31, {1, 0, 1, 0}, GarbageStrategy::Rotate);
+        blockclash::CpuPlayer c0(blockclash::CpuPlayer::Difficulty::Expert, 5), c2(blockclash::CpuPlayer::Difficulty::Expert, 6);
+        std::vector<SimEvent> expect;
+        uint16_t last[4] = {0, 0, 0, 0};
+        for (int f = 0; f < 6000 && !done && mirror.alive(1) && mirror.alive(3); ++f) {
+            QCOMPARE(room.frame(), qint64(f));
+            const uint16_t k[4] = {c0.nextInput(mirror.game(0)), 0, c2.nextInput(mirror.game(2)), 0};
+            for (int i = 0; i < 4; ++i)
+                if (k[i] != last[i]) {
+                    QCOMPARE(int(room.submitInput(QStringLiteral("p%1").arg(i), f, k[i])), int(InputBuffer::Result::Accepted));
+                    last[i] = k[i];
+                }
+            std::vector<SimEvent> ev;
+            mirror.step({k[0], k[1], k[2], k[3]}, &ev);
+            for (const auto& e : ev) if (e.kind == SimEvent::Garbage) expect.push_back(e);
+            room.tickForTest(1);
+        }
+        QCOMPARE(garbage.size(), qsizetype(expect.size()));
+        int early = 0, late = 0;
+        for (qsizetype j = 0; j < garbage.size(); ++j) {
+            const QJsonObject& m = garbage[j];
+            const SimEvent& e = expect[size_t(j)];
+            const qint64 frame = m.value(QStringLiteral("frame")).toInteger();
+            const int from = m.value(QStringLiteral("from")).toString().mid(1).toInt(), to = m.value(QStringLiteral("to")).toString().mid(1).toInt();
+            QCOMPARE(from, e.from); QCOMPARE(to, e.to);
+            QVERIFY(m.contains(QStringLiteral("readyFrame")));
+            const qint64 ready = m.value(QStringLiteral("readyFrame")).toInteger();
+            QCOMPARE(ready, e.readyFrame);
+            QCOMPARE(ready, to < from ? frame + 1 : frame);
+            (to < from ? late : early)++;
+        }
+        qInfo("I-31 room garbage: total=%d readyFrame=f:%d readyFrame=f+1:%d", int(garbage.size()), early, late);
+        QVERIFY2(early >= 2 && late >= 2, qPrintable(QStringLiteral("early %1 late %2").arg(early).arg(late)));
+    }
+
     void reconnectGraceForfeits() {
         std::vector<RoomPlayer> ps{{QStringLiteral("a"), QStringLiteral("A"), 0, 0, {}}, {QStringLiteral("b"), QStringLiteral("B"), 1, 0, {}}};
         RoomConfig rc;

@@ -8,6 +8,8 @@
 #include <QtQml/qqmlregistration.h>
 class QSoundEffect;
 class QMediaPlayer;
+class QThread;
+class SfxEngine;
 class QAudioOutput;
 
 // Audio by id from assets/audio/manifest.json (produced by the audio pipeline; read-only here).
@@ -15,6 +17,10 @@ class QAudioOutput;
 // music uses two QMediaPlayer layers (calm / intense) crossfaded by intensity (stack height / danger).
 // Ducking lowers music briefly on big events. A missing manifest entry or file is silent and logged
 // once; it never crashes.
+// I-32: every QSoundEffect lives on a dedicated worker thread (SfxEngine), so opening the audio endpoint
+// (QAudioSink::start -> IMMDevice::Activate / IAudioClient::Initialize, synchronous inside Qt) never runs on the
+// UI thread; the UI thread only posts requests. The destructor lets pending sample loads settle (bounded) before the
+// process can exit: Qt 6.5's QSampleCache deadlocks in its static destructor if its loading thread is still running.
 class AudioManager : public QObject {
     Q_OBJECT
     QML_ELEMENT
@@ -46,8 +52,14 @@ public:
     bool isLoopId(const QString& id) const { return loopIds_.contains(id); }
     bool dangerLoop() const { return isLooping(QStringLiteral("sfx.danger")); }
     void setDangerLoop(bool on) { setLooping(QStringLiteral("sfx.danger"), on); }
-    QSoundEffect* loopInstanceForTest(const QString& id) const { return loopFx_.value(id); }
-    int loopInstanceCountForTest() const { return int(loopFx_.size()); }
+    // Test hooks: snapshot of the worker-owned looping instance (blocking round trip to the sfx thread).
+    struct LoopInfo { bool exists = false; quintptr instance = 0; int loopCount = 0; bool playing = false; int status = 0; };
+    LoopInfo loopInstanceForTest(const QString& id) const;
+    int loopInstanceCountForTest() const;
+    // Test hook: ids whose QSoundEffect status is not yet Ready/Error ("id=status"), empty when all settled.
+    QStringList unsettledForTest() const;
+    // Waits (bounded) until every sample load requested by this manager has settled; true when settled in time.
+    bool settle(int timeoutMs);
 
     int master() const { return master_; }  void setMaster(int v);
     int music() const { return music_; }    void setMusic(int v);
@@ -69,17 +81,17 @@ signals:
 private:
     void warnOnce(const QString& id, const QString& why);
     void applyMusicVolumes();
+    void syncLoopGains();                       // bus change -> worker-owned looping instances
     void startLayer(int i, const QString& id, bool loop);
     double busGain(const QString& id) const;
     QHash<QString, QUrl> files_;
-    QSoundEffect* makeEffect(const QString& id, const QUrl& src);
-    QHash<QString, QList<QSoundEffect*>> fx_;   // preloaded; >1 instance for rapid repeats so a retrigger never cuts the previous hit
     QHash<QString, QStringList> variants_;   // base id -> variant ids
     QSet<QString> missing_;
     QSet<QString> loopIds_;                     // sfx/ui ids with manifest "loop": true
-    QHash<QString, QSoundEffect*> loopFx_;      // one dedicated instance per looping id (created on first start)
     QSet<QString> loopsOn_;                     // ids currently requested on
     QString manifestPath_;
+    QThread* sfxThread_ = nullptr;
+    SfxEngine* engine_ = nullptr;               // lives on sfxThread_; touched only through queued calls
     QMediaPlayer* layer_[3] = {};      // 0 calm/menu, 1 intense, 2 stinger
     QAudioOutput* out_[3] = {};
     int master_ = 80, music_ = 60, sfx_ = 80, ui_ = 70;

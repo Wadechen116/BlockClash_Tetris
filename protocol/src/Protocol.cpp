@@ -138,9 +138,12 @@ QJsonObject snap(const Snap& s) {
     }
     o.insert("players", a); return o;
 }
-QJsonObject garbage(const QString& matchId, const QString& from, const QString& to, int lines, qint64 frame, quint32 holeSeed) {
+QJsonObject garbage(const QString& matchId, const QString& from, const QString& to, int lines, qint64 frame, quint32 holeSeed,
+                    qint64 readyFrame) {
     auto o = msg(T::Garbage); o.insert("matchId", matchId); o.insert("from", from); o.insert("to", to); o.insert("lines", lines);
-    o.insert("frame", double(frame)); o.insert("holeSeed", double(holeSeed)); return o;
+    o.insert("frame", double(frame)); o.insert("holeSeed", double(holeSeed));
+    if (readyFrame >= 0) o.insert("readyFrame", double(readyFrame));
+    return o;
 }
 QJsonObject itemUse(const QString& matchId, qint64 frame, int slot, const QString& target) {
     auto o = msg(T::ItemUse); o.insert("matchId", matchId); o.insert("frame", double(frame)); o.insert("slot", slot);
@@ -393,6 +396,9 @@ std::optional<GarbageMsg> parseGarbage(const QJsonObject& m) {
     GarbageMsg g;
     if (!str(m, "matchId", g.matchId, kMaxId, false) || !str(m, "from", g.from, kMaxId, false) || !str(m, "to", g.to, kMaxId, false) ||
         !num(m, "lines", g.lines, 0, 40) || !num(m, "frame", g.frame, 0, kMoneyMax) || !num(m, "holeSeed", g.holeSeed, 0, 0xFFFFFFFFLL))
+        return std::nullopt;
+    // I-31: optional; when present it must be frame or frame+1 (the only values MatchSim can produce)
+    if (m.contains("readyFrame") && (!num(m, "readyFrame", g.readyFrame, 0, kMoneyMax) || g.readyFrame < g.frame || g.readyFrame > g.frame + 1))
         return std::nullopt;
     return g;
 }

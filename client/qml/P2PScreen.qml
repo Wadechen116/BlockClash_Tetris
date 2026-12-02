@@ -58,6 +58,8 @@ Item {
                     }
                 }
             }
+            // v1: ticketed (item) P2P is verified by replay with default DAS/ARR (not in the signed record)
+            Text { text: qsTr("P2P 道具對戰使用標準 DAS/ARR，你的自訂設定僅用於其他模式"); color: Theme.accent; font.pixelSize: 13; wrapMode: Text.Wrap; Layout.fillWidth: true }
             Text { text: qsTr("註：目前不支援穿越對稱型 NAT，跨網路需開放埠。"); color: Theme.textDim; font.pixelSize: 13; wrapMode: Text.Wrap; Layout.fillWidth: true }
             RowLayout {
                 NeonButton { text: qsTr("取消"); glow: Theme.danger; Layout.fillWidth: true; onClicked: p2p.close() }

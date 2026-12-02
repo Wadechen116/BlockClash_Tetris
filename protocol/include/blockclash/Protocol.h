@@ -139,7 +139,8 @@ QJsonObject queueCancelled();
 QJsonObject party(const Party& p);
 QJsonObject matchFound(const MatchFound& m);
 QJsonObject snap(const Snap& s);
-QJsonObject garbage(const QString& matchId, const QString& from, const QString& to, int lines, qint64 frame, quint32 holeSeed);
+QJsonObject garbage(const QString& matchId, const QString& from, const QString& to, int lines, qint64 frame, quint32 holeSeed,
+                    qint64 readyFrame = -1);   // readyFrame < 0: field omitted (pre-I-31 server)
 QJsonObject itemUse(const QString& matchId, qint64 frame, int slot, const QString& target = {});
 // effect{frame:f}: applied on the server at frame f BEFORE step f (MatchSim::useItem). lines = InstantGarbage
 // magnitude (0 otherwise); rejected = the target's core refused it (ApplyResult::Rejected), nothing changed.
@@ -171,7 +172,12 @@ std::optional<Party> parseParty(const QJsonObject& m);
 std::optional<MatchFound> parseMatchFound(const QJsonObject& m);
 std::optional<Snap> parseSnap(const QJsonObject& m);
 // frame = server frame after whose step the garbage is queued; holeSeed feeds Game::receiveGarbage.
-struct GarbageMsg { QString matchId, from, to; int lines = 0; qint64 frame = 0; quint32 holeSeed = 0; };
+// readyFrame (I-31, additive, optional): step count of the RECEIVER at which the garbage is queued on the server, i.e.
+// it is applied after the receiver's step readyFrame-1 / before its step readyFrame. MatchSim::step steps players in
+// index order, so it is frame when the receiver steps after the attacker and frame+1 when the receiver had already
+// stepped in that tick. Must be frame or frame+1; -1 = absent (old server: treat as frame).
+struct GarbageMsg { QString matchId, from, to; int lines = 0; qint64 frame = 0; quint32 holeSeed = 0; qint64 readyFrame = -1;
+                    qint64 effectiveReadyFrame() const { return readyFrame >= 0 ? readyFrame : frame; } };
 std::optional<GarbageMsg> parseGarbage(const QJsonObject& m);
 std::optional<MatchEnd> parseMatchEnd(const QJsonObject& m);
 std::optional<MatchSettled> parseMatchSettled(const QJsonObject& m);

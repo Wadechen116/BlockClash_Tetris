@@ -152,7 +152,7 @@ ItemUseError MatchSim::useItem(int player, int slot, int targetPlayer, std::vect
         const ApplyResult a = games_[static_cast<size_t>(t)].applyEffect(e);
         if (ev) {
             SimEvent se{SimEvent::Effect, player, t, e.kind == EffectKind::InstantGarbage ? e.magnitude : 0,
-                        e.kind, e.durationFrames, a, e.seed};
+                        e.kind, e.durationFrames, a, e.seed, 0};
             ev->push_back(se);
         }
     }
@@ -177,7 +177,8 @@ void MatchSim::step(const std::vector<uint16_t>& keys, std::vector<SimEvent>* ev
                     games_[static_cast<size_t>(t)].receiveGarbage(attack, hs);
                     router_.noteAttack(i, t);
                     if (ev) {
-                        SimEvent se{SimEvent::Garbage, i, t, attack, EffectKind::None, 0, ApplyResult::Applied, hs};
+                        SimEvent se{SimEvent::Garbage, i, t, attack, EffectKind::None, 0, ApplyResult::Applied, hs,
+                                    garbageReadyFrame(frame_, i, t)};
                         ev->push_back(se);
                     }
                 }
@@ -188,7 +189,7 @@ void MatchSim::step(const std::vector<uint16_t>& keys, std::vector<SimEvent>* ev
         if (wasAlive_[static_cast<size_t>(i)] && !alive(i)) {
             wasAlive_[static_cast<size_t>(i)] = false;
             if (ev) {
-                SimEvent se{SimEvent::Eliminated, i, -1, 0, EffectKind::None, 0, ApplyResult::Applied, 0};
+                SimEvent se{SimEvent::Eliminated, i, -1, 0, EffectKind::None, 0, ApplyResult::Applied, 0, 0};
                 ev->push_back(se);
             }
         }
