@@ -19,7 +19,7 @@ permissions:
 env:
   QT_VERSION: "6.5.1"   # baseline, matches client/build_win.bat and deploy/build_server_win.bat
   # client/CMakeLists.txt: Quick WebSockets Network Multimedia LinguistTools ShaderTools (+ Test, Qml)
-  QT_MODULES: "qtwebsockets qtmultimedia qtshadertools qtsvg"
+  QT_MODULES: "qtwebsockets qtmultimedia qtshadertools"  # qtsvg ships in the base package for 6.5.1
   CMAKE_BUILD_PARALLEL_LEVEL: "4"
 
 jobs:
