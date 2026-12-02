@@ -1,0 +1,584 @@
+{
+    "failures": 0,
+    "files": 52,
+    "qtVersion": "6.5.1",
+    "results": [
+        {
+            "bounds96": [
+                12,
+                12,
+                83,
+                79
+            ],
+            "file": "back.svg",
+            "inkPixels96": 1200,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                20,
+                20,
+                75,
+                75
+            ],
+            "file": "cancel.svg",
+            "inkPixels96": 1100,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                8,
+                87,
+                87
+            ],
+            "file": "coin.svg",
+            "inkPixels96": 2912,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                13,
+                21,
+                82,
+                74
+            ],
+            "file": "combo.svg",
+            "inkPixels96": 1614,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                14,
+                22,
+                81,
+                73
+            ],
+            "file": "confirm.svg",
+            "inkPixels96": 771,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                16,
+                12,
+                87,
+                83
+            ],
+            "file": "exit.svg",
+            "inkPixels96": 1790,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                12,
+                12,
+                83,
+                87
+            ],
+            "file": "hard_drop.svg",
+            "inkPixels96": 1720,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                8,
+                87,
+                87
+            ],
+            "file": "help.svg",
+            "inkPixels96": 2372,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                10,
+                10,
+                85,
+                87
+            ],
+            "file": "hold.svg",
+            "inkPixels96": 1980,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                8,
+                87,
+                87
+            ],
+            "file": "home.svg",
+            "inkPixels96": 2400,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                8,
+                87,
+                87
+            ],
+            "file": "info.svg",
+            "inkPixels96": 2100,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                8,
+                87,
+                87
+            ],
+            "file": "item_haste.svg",
+            "inkPixels96": 2608,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                8,
+                87,
+                87
+            ],
+            "file": "item_obscure.svg",
+            "inkPixels96": 2566,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                8,
+                87,
+                87
+            ],
+            "file": "item_slow.svg",
+            "inkPixels96": 2175,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                8,
+                87,
+                87
+            ],
+            "file": "language.svg",
+            "inkPixels96": 3516,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                12,
+                87,
+                87
+            ],
+            "file": "level.svg",
+            "inkPixels96": 2978,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                10,
+                87,
+                85
+            ],
+            "file": "lines.svg",
+            "inkPixels96": 2136,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                18,
+                8,
+                77,
+                87
+            ],
+            "file": "lock.svg",
+            "inkPixels96": 2106,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                12,
+                20,
+                83,
+                75
+            ],
+            "file": "menu.svg",
+            "inkPixels96": 1692,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                6,
+                8,
+                89,
+                87
+            ],
+            "file": "mode_challenge.svg",
+            "inkPixels96": 2352,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                8,
+                87,
+                87
+            ],
+            "file": "mode_cpu.svg",
+            "inkPixels96": 2756,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                8,
+                87,
+                93
+            ],
+            "file": "mode_online.svg",
+            "inkPixels96": 3066,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                6,
+                20,
+                89,
+                75
+            ],
+            "file": "mode_p2p.svg",
+            "inkPixels96": 2128,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                16,
+                10,
+                79,
+                87
+            ],
+            "file": "mode_solo.svg",
+            "inkPixels96": 1576,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                16,
+                8,
+                79,
+                91
+            ],
+            "file": "mode_sprint.svg",
+            "inkPixels96": 2606,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                6,
+                10,
+                89,
+                87
+            ],
+            "file": "mode_team.svg",
+            "inkPixels96": 2658,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                20,
+                8,
+                75,
+                87
+            ],
+            "file": "mode_ultra.svg",
+            "inkPixels96": 2356,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                12,
+                20,
+                83,
+                75
+            ],
+            "file": "move_left.svg",
+            "inkPixels96": 1056,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                12,
+                20,
+                83,
+                75
+            ],
+            "file": "move_right.svg",
+            "inkPixels96": 1056,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                8,
+                87,
+                87
+            ],
+            "file": "music_off.svg",
+            "inkPixels96": 2624,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                16,
+                8,
+                83,
+                78
+            ],
+            "file": "music_on.svg",
+            "inkPixels96": 1980,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                12,
+                10,
+                83,
+                91
+            ],
+            "file": "next.svg",
+            "inkPixels96": 2080,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                26,
+                14,
+                69,
+                81
+            ],
+            "file": "pause.svg",
+            "inkPixels96": 1608,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                20,
+                10,
+                75,
+                87
+            ],
+            "file": "pb.svg",
+            "inkPixels96": 2239,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                28,
+                12,
+                83,
+                83
+            ],
+            "file": "resume.svg",
+            "inkPixels96": 1436,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                11,
+                9,
+                84,
+                84
+            ],
+            "file": "retry.svg",
+            "inkPixels96": 1797,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                12,
+                8,
+                83,
+                87
+            ],
+            "file": "rotate_180.svg",
+            "inkPixels96": 2374,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                11,
+                10,
+                85,
+                85
+            ],
+            "file": "rotate_ccw.svg",
+            "inkPixels96": 2537,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                10,
+                10,
+                84,
+                85
+            ],
+            "file": "rotate_cw.svg",
+            "inkPixels96": 2557,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                9,
+                8,
+                86,
+                82
+            ],
+            "file": "score.svg",
+            "inkPixels96": 1950,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                12,
+                87,
+                83
+            ],
+            "file": "settings.svg",
+            "inkPixels96": 2520,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                8,
+                87,
+                87
+            ],
+            "file": "sfx.svg",
+            "inkPixels96": 1924,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                14,
+                6,
+                81,
+                89
+            ],
+            "file": "shop.svg",
+            "inkPixels96": 2156,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                20,
+                8,
+                75,
+                75
+            ],
+            "file": "soft_drop.svg",
+            "inkPixels96": 1024,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                20,
+                91,
+                75
+            ],
+            "file": "sound_off.svg",
+            "inkPixels96": 1734,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                18,
+                88,
+                77
+            ],
+            "file": "sound_on.svg",
+            "inkPixels96": 1986,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                14,
+                6,
+                83,
+                89
+            ],
+            "file": "timer.svg",
+            "inkPixels96": 2240,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                10,
+                87,
+                87
+            ],
+            "file": "trophy.svg",
+            "inkPixels96": 2398,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                10,
+                87,
+                87
+            ],
+            "file": "tutorial.svg",
+            "inkPixels96": 3184,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                6,
+                10,
+                89,
+                85
+            ],
+            "file": "vibration.svg",
+            "inkPixels96": 2424,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                8,
+                8,
+                87,
+                87
+            ],
+            "file": "vibration_off.svg",
+            "inkPixels96": 2276,
+            "valid": true
+        },
+        {
+            "bounds96": [
+                4,
+                8,
+                91,
+                87
+            ],
+            "file": "warning.svg",
+            "inkPixels96": 2258,
+            "valid": true
+        }
+    ],
+    "sizes": [
+        16,
+        24,
+        32
+    ]
+}

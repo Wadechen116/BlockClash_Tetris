@@ -1,0 +1,619 @@
+{
+ "version": 1,
+ "sampleRate": 48000,
+ "basePath": "assets/audio/",
+ "notes": "loopStart/loopEnd in seconds (null when not looping); *Sample fields are exact 48 kHz frame indices; sfx/ui 'file' is 16-bit PCM WAV (QSoundEffect cannot decode Ogg Vorbis), 'ogg' is the compressed encode kept for reference; music streams Ogg via QMediaPlayer",
+ "sounds": {
+  "music.defeat": {
+   "file": "music/defeat.ogg",
+   "fallbackWav": "music/defeat.wav",
+   "volumeDb": -3.0,
+   "loop": false,
+   "bus": "music",
+   "loopStart": null,
+   "loopEnd": null
+  },
+  "music.game.calm": {
+   "file": "music/calm.ogg",
+   "fallbackWav": "music/calm.wav",
+   "volumeDb": -3.0,
+   "loop": true,
+   "bus": "music",
+   "loopStart": 19.21,
+   "loopEnd": 109.21,
+   "loopStartSample": 922080,
+   "loopEndSample": 5242080,
+   "layerGroup": "game",
+   "note": "calm/intense share key (D minor), tempo (128 BPM), length and loop points; start both together and crossfade volumes"
+  },
+  "music.game.intense": {
+   "file": "music/intense.ogg",
+   "fallbackWav": "music/intense.wav",
+   "volumeDb": -3.0,
+   "loop": true,
+   "bus": "music",
+   "loopStart": 19.21,
+   "loopEnd": 109.21,
+   "loopStartSample": 922080,
+   "loopEndSample": 5242080,
+   "layerGroup": "game",
+   "note": "calm/intense share key (D minor), tempo (128 BPM), length and loop points; start both together and crossfade volumes"
+  },
+  "music.menu": {
+   "file": "music/menu.ogg",
+   "fallbackWav": "music/menu.wav",
+   "volumeDb": -3.0,
+   "loop": true,
+   "bus": "music",
+   "loopStart": 4.635385,
+   "loopEnd": 115.404615,
+   "loopStartSample": 222498,
+   "loopEndSample": 5539422
+  },
+  "music.victory": {
+   "file": "music/victory.ogg",
+   "fallbackWav": "music/victory.wav",
+   "volumeDb": -3.0,
+   "loop": false,
+   "bus": "music",
+   "loopStart": null,
+   "loopEnd": null
+  },
+  "sfx.b2b": {
+   "file": "sfx/b2b.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/b2b.ogg"
+  },
+  "sfx.clear1": {
+   "file": "sfx/clear1.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/clear1.ogg"
+  },
+  "sfx.clear2": {
+   "file": "sfx/clear2.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/clear2.ogg"
+  },
+  "sfx.clear3": {
+   "file": "sfx/clear3.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/clear3.ogg"
+  },
+  "sfx.clear4": {
+   "file": "sfx/clear4.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/clear4.ogg"
+  },
+  "sfx.combo": {
+   "file": "sfx/combo1.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "variants": [
+    {
+     "id": "sfx.combo1",
+     "file": "sfx/combo1.wav",
+     "ogg": "sfx/combo1.ogg"
+    },
+    {
+     "id": "sfx.combo2",
+     "file": "sfx/combo2.wav",
+     "ogg": "sfx/combo2.ogg"
+    },
+    {
+     "id": "sfx.combo3",
+     "file": "sfx/combo3.wav",
+     "ogg": "sfx/combo3.ogg"
+    },
+    {
+     "id": "sfx.combo4",
+     "file": "sfx/combo4.wav",
+     "ogg": "sfx/combo4.ogg"
+    },
+    {
+     "id": "sfx.combo5",
+     "file": "sfx/combo5.wav",
+     "ogg": "sfx/combo5.ogg"
+    },
+    {
+     "id": "sfx.combo6",
+     "file": "sfx/combo6.wav",
+     "ogg": "sfx/combo6.ogg"
+    },
+    {
+     "id": "sfx.combo7",
+     "file": "sfx/combo7.wav",
+     "ogg": "sfx/combo7.ogg"
+    },
+    {
+     "id": "sfx.combo8",
+     "file": "sfx/combo8.wav",
+     "ogg": "sfx/combo8.ogg"
+    }
+   ],
+   "note": "variants are pitch steps; play variants[min(comboCount,8)-1]",
+   "ogg": "sfx/combo1.ogg"
+  },
+  "sfx.combo1": {
+   "file": "sfx/combo1.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/combo1.ogg"
+  },
+  "sfx.combo2": {
+   "file": "sfx/combo2.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/combo2.ogg"
+  },
+  "sfx.combo3": {
+   "file": "sfx/combo3.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/combo3.ogg"
+  },
+  "sfx.combo4": {
+   "file": "sfx/combo4.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/combo4.ogg"
+  },
+  "sfx.combo5": {
+   "file": "sfx/combo5.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/combo5.ogg"
+  },
+  "sfx.combo6": {
+   "file": "sfx/combo6.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/combo6.ogg"
+  },
+  "sfx.combo7": {
+   "file": "sfx/combo7.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/combo7.ogg"
+  },
+  "sfx.combo8": {
+   "file": "sfx/combo8.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/combo8.ogg"
+  },
+  "sfx.countdown": {
+   "file": "sfx/countdown.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/countdown.ogg"
+  },
+  "sfx.danger": {
+   "file": "sfx/danger.wav",
+   "volumeDb": 0.0,
+   "loop": true,
+   "loopStart": 0.0,
+   "loopEnd": 1.0,
+   "bus": "sfx",
+   "ogg": "sfx/danger.ogg"
+  },
+  "sfx.garbage": {
+   "file": "sfx/garbage_incoming.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/garbage_incoming.ogg",
+   "note": "alias of sfx.garbage_incoming; GameSession emits sfx.garbage"
+  },
+  "sfx.garbage_incoming": {
+   "file": "sfx/garbage_incoming.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/garbage_incoming.ogg"
+  },
+  "sfx.garbage_rise": {
+   "file": "sfx/garbage_rise.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/garbage_rise.ogg"
+  },
+  "sfx.go": {
+   "file": "sfx/go.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/go.ogg"
+  },
+  "sfx.harddrop": {
+   "file": "sfx/harddrop.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/harddrop.ogg"
+  },
+  "sfx.hold": {
+   "file": "sfx/hold.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/hold.ogg"
+  },
+  "sfx.item.board_shake.cast": {
+   "file": "sfx/item_board_shake_cast.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/item_board_shake_cast.ogg"
+  },
+  "sfx.item.board_shake.hit": {
+   "file": "sfx/item_board_shake_hit.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/item_board_shake_hit.ogg"
+  },
+  "sfx.item.garbage_shield.cast": {
+   "file": "sfx/item_garbage_shield_cast.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/item_garbage_shield_cast.ogg"
+  },
+  "sfx.item.garbage_shield.hit": {
+   "file": "sfx/item_garbage_shield_hit.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/item_garbage_shield_hit.ogg"
+  },
+  "sfx.item.gravity_down.cast": {
+   "file": "sfx/item_gravity_down_cast.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/item_gravity_down_cast.ogg"
+  },
+  "sfx.item.gravity_down.hit": {
+   "file": "sfx/item_gravity_down_hit.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/item_gravity_down_hit.ogg"
+  },
+  "sfx.item.gravity_up.cast": {
+   "file": "sfx/item_gravity_up_cast.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/item_gravity_up_cast.ogg"
+  },
+  "sfx.item.gravity_up.hit": {
+   "file": "sfx/item_gravity_up_hit.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/item_gravity_up_hit.ogg"
+  },
+  "sfx.item.hold_lock.cast": {
+   "file": "sfx/item_hold_lock_cast.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/item_hold_lock_cast.ogg"
+  },
+  "sfx.item.hold_lock.hit": {
+   "file": "sfx/item_hold_lock_hit.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/item_hold_lock_hit.ogg"
+  },
+  "sfx.item.instant_garbage.cast": {
+   "file": "sfx/item_instant_garbage_cast.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/item_instant_garbage_cast.ogg"
+  },
+  "sfx.item.instant_garbage.hit": {
+   "file": "sfx/item_instant_garbage_hit.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/item_instant_garbage_hit.ogg"
+  },
+  "sfx.item.preview_hide.cast": {
+   "file": "sfx/item_preview_hide_cast.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/item_preview_hide_cast.ogg"
+  },
+  "sfx.item.preview_hide.hit": {
+   "file": "sfx/item_preview_hide_hit.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/item_preview_hide_hit.ogg"
+  },
+  "sfx.ko": {
+   "file": "sfx/ko.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/ko.ogg"
+  },
+  "sfx.land": {
+   "file": "sfx/land.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/land.ogg"
+  },
+  "sfx.lock": {
+   "file": "sfx/lock_v1.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "variants": [
+    {
+     "file": "sfx/lock_v1.wav",
+     "ogg": "sfx/lock_v1.ogg",
+     "id": "sfx.lock_v1"
+    },
+    {
+     "file": "sfx/lock_v2.wav",
+     "ogg": "sfx/lock_v2.ogg",
+     "id": "sfx.lock_v2"
+    },
+    {
+     "file": "sfx/lock_v3.wav",
+     "ogg": "sfx/lock_v3.ogg",
+     "id": "sfx.lock_v3"
+    }
+   ],
+   "ogg": "sfx/lock_v1.ogg"
+  },
+  "sfx.lock_v1": {
+   "file": "sfx/lock_v1.wav",
+   "ogg": "sfx/lock_v1.ogg",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx"
+  },
+  "sfx.lock_v2": {
+   "file": "sfx/lock_v2.wav",
+   "ogg": "sfx/lock_v2.ogg",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx"
+  },
+  "sfx.lock_v3": {
+   "file": "sfx/lock_v3.wav",
+   "ogg": "sfx/lock_v3.ogg",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx"
+  },
+  "sfx.move": {
+   "file": "sfx/move.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/move.ogg"
+  },
+  "sfx.pc": {
+   "file": "sfx/pc.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/pc.ogg"
+  },
+  "sfx.rotate": {
+   "file": "sfx/rotate.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/rotate.ogg"
+  },
+  "sfx.shield_absorb": {
+   "file": "sfx/shield_absorb.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/shield_absorb.ogg"
+  },
+  "sfx.softdrop": {
+   "file": "sfx/softdrop.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/softdrop.ogg"
+  },
+  "sfx.tspin": {
+   "file": "sfx/tspin.wav",
+   "volumeDb": 0.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "sfx",
+   "ogg": "sfx/tspin.ogg"
+  },
+  "ui.back": {
+   "file": "ui/back.wav",
+   "volumeDb": -2.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "ui",
+   "ogg": "ui/back.ogg"
+  },
+  "ui.click": {
+   "file": "ui/click.wav",
+   "volumeDb": -2.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "ui",
+   "ogg": "ui/click.ogg"
+  },
+  "ui.confirm": {
+   "file": "ui/confirm.wav",
+   "volumeDb": -2.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "ui",
+   "ogg": "ui/confirm.ogg"
+  },
+  "ui.equip": {
+   "file": "ui/equip.wav",
+   "volumeDb": -2.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "ui",
+   "ogg": "ui/equip.ogg"
+  },
+  "ui.error": {
+   "file": "ui/error.wav",
+   "volumeDb": -2.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "ui",
+   "ogg": "ui/error.ogg"
+  },
+  "ui.hover": {
+   "file": "ui/hover.wav",
+   "volumeDb": -2.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "ui",
+   "ogg": "ui/hover.ogg"
+  },
+  "ui.purchase": {
+   "file": "ui/purchase.wav",
+   "volumeDb": -2.0,
+   "loop": false,
+   "loopStart": null,
+   "loopEnd": null,
+   "bus": "ui",
+   "ogg": "ui/purchase.ogg"
+  }
+ }
+}

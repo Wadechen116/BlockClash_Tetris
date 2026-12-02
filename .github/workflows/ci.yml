@@ -1,0 +1,235 @@
+# BlockClash CI. Not yet executed on GitHub (see docs/ISSUES.md) - validate on first push.
+# No Docker/Compose and no service containers anywhere (user decision).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: "6.5.1"   # user-approved baseline (matches deploy/build_server_win.bat)
+  QT_MODULES: "qtwebsockets qtmultimedia"
+  CMAKE_BUILD_PARALLEL_LEVEL: "4"
+
+jobs:
+  linux:
+    name: Linux gcc (full tree)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 \
+            libpulse-dev libasound2-dev libegl1 libfontconfig1 libdbus-1-3
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: gcc_64
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBC_BUILD_CLIENT=ON -DBC_BUILD_SERVER=ON -DBC_BUILD_TESTS=ON -DBC_WERROR=ON
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build --output-on-failure
+
+  linux-sanitizers:
+    name: Linux ASan/UBSan (core + server)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: gcc_64
+          modules: qtwebsockets
+          cache: true
+      - name: Configure
+        run: >
+          cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          -DBC_BUILD_CLIENT=OFF -DBC_BUILD_SERVER=ON -DBC_BUILD_TESTS=ON
+          -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined"
+          -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+      - name: Build
+        run: cmake --build build-asan
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ctest --test-dir build-asan --output-on-failure
+
+  windows:
+    name: Windows MinGW
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          target: desktop
+          arch: win64_mingw
+          modules: ${{ env.QT_MODULES }}
+          tools: tools_mingw1120 tools_opensslv3_x64
+          cache: true
+      - name: Configure
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:IQTA_TOOLS\mingw1120_64\bin;$env:PATH"
+          cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DBC_BUILD_TESTS=ON -DBC_WERROR=ON
+      - name: Build
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:IQTA_TOOLS\mingw1120_64\bin;$env:PATH"
+          cmake --build build
+      - name: Test
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:IQTA_TOOLS\mingw1120_64\bin;$env:IQTA_TOOLS\OpenSSLv3\Win_x64\bin;$env:QT_ROOT_DIR\bin;$env:PATH"
+          ctest --test-dir build --output-on-failure
+      - name: Package (windeployqt)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build/client/BlockClash.exe dist/ -ErrorAction SilentlyContinue
+          Copy-Item build/server/blockclash-server.exe dist/
+          Copy-Item build/server/blockclash-replay-verify.exe dist/
+          & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --qmldir client/qml dist/BlockClash.exe
+          & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release dist/blockclash-server.exe
+          Compress-Archive -Path dist/* -DestinationPath BlockClash-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlockClash-windows
+          path: BlockClash-windows.zip
+
+  macos:
+    name: macOS clang
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install ninja
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: mac
+          target: desktop
+          arch: clang_64
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBC_BUILD_TESTS=ON -DBC_WERROR=ON
+      - name: Build
+        run: cmake --build build
+      - name: Test (core, protocol, server)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build --output-on-failure
+      - name: Package (macdeployqt)
+        run: |
+          "$QT_ROOT_DIR/bin/macdeployqt" build/client/BlockClash.app -qmldir=client/qml -dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlockClash-macos
+          path: build/client/BlockClash.dmg
+
+  ios:
+    name: iOS Simulator (client, unsigned)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: mac
+          target: ios
+          arch: ios
+          modules: ${{ env.QT_MODULES }}
+          autodesktop: true
+          cache: true
+      - name: Configure (Xcode generator)
+        run: >
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build-ios -G Xcode
+          -DBC_BUILD_CLIENT=ON -DBC_BUILD_SERVER=OFF -DBC_BUILD_TESTS=OFF
+          -DCMAKE_OSX_SYSROOT=iphonesimulator
+      - name: Build for simulator
+        run: >
+          cmake --build build-ios --config Release --
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
+  android:
+    name: Android arm64 APK (unsigned)
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: "25.1.8937393"
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Android NDK
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" "platforms;android-33" "build-tools;33.0.2" > /dev/null
+          echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: android
+          arch: android_arm64_v8a
+          modules: ${{ env.QT_MODULES }}
+          autodesktop: true
+          cache: true
+      - name: Configure
+        run: >
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build-android -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DBC_BUILD_CLIENT=ON -DBC_BUILD_SERVER=OFF -DBC_BUILD_TESTS=OFF
+          -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT"
+          -DQT_ANDROID_ABIS=arm64-v8a
+      - name: Build APK
+        run: cmake --build build-android --target apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlockClash-android-arm64-unsigned
+          path: build-android/**/*.apk
+
+  backend:
+    name: Backend (Node)
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('backend/package.json') != '' }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      # No containers and no database (user decision): DB integration suites skip explicitly
+      # without TEST_DATABASE_URL; a skipped run is not evidence of database correctness.
+      - run: npm test

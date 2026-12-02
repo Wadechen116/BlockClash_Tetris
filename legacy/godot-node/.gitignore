@@ -1,0 +1,11 @@
+node_modules/
+.godot/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.env
+build/
+tools/claude-client.log
+tools/claude-task.txt
+tools/claude-*.log
+.DS_Store

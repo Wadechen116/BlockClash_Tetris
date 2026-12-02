@@ -1,0 +1,434 @@
+Skipping import of cpp extensions due to incompatible torch version 2.7.1+cu128 for torchao version 0.16.0             Please see https://github.com/pytorch/ao/issues/2919 for more info
+W1202 11:18:40.349000 36564 site-packages\torch\distributed\elastic\multiprocessing\redirects.py:29] NOTE: Redirects are currently not supported in Windows or MacOs.
+2026-12-02 11:18:42.962 | WARNING  | acestep.training.trainer:<module>:40 - bitsandbytes not installed. Using standard AdamW.
+2026-12-02 11:18:43.001 | INFO     | acestep.gpu_config:get_gpu_memory_gb:578 - CUDA GPU detected: NVIDIA GeForce RTX 3080 Laptop GPU (16.0 GB)
+2026-12-02 11:18:43.001 | INFO     | acestep.gpu_config:get_gpu_tier:769 - Detected 16.00GB VRAM — treating as 16GB class GPU
+2026-12-02 11:18:43.128 | INFO     | acestep.core.generation.handler.init_service_loader:_load_main_model_from_checkpoint:174 - [initialize_service] Attempting to load model with attention implementation: sdpa
+There are modules in AutoencoderOobleck that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+2026-12-02 11:18:49.594 | INFO     | acestep.llm_inference:initialize:609 - loading 5Hz LM tokenizer... it may take 80~90s
+2026-12-02 11:19:19.953 | INFO     | acestep.llm_inference:initialize:613 - 5Hz LM tokenizer loaded successfully in 30.36 seconds
+2026-12-02 11:19:19.953 | INFO     | acestep.llm_inference:initialize:618 - Initializing constrained decoding processor...
+2026-12-02 11:19:19.953 | INFO     | acestep.llm_inference:initialize:624 - Setting constrained decoding max_duration to 480s based on GPU config (tier: tier6a)
+2026-12-02 11:19:23.782 | DEBUG    | acestep.constrained_logits_processor:_precompute_audio_code_tokens:577 - Found 1535 audio code tokens with values outside valid range [0, 63999]
+2026-12-02 11:19:31.807 | INFO     | acestep.llm_inference:initialize:632 - Constrained processor initialized in 11.85 seconds
+2026-12-02 11:19:31.808 | INFO     | acestep.llm_inference:initialize:659 - flash_attn not installed: disabling CUDA graph capture for nano-vllm (SDPA fallback uses .item() calls in paged-cache decode that are incompatible with CUDA graph capture)
+2026-12-02 11:19:31.808 | INFO     | acestep.llm_inference:initialize:671 - Triton not available: disabling CUDA graph capture for nano-vllm (CUDA graphs require torch.compile which depends on Triton)
+2026-12-02 11:19:35.540 | INFO     | acestep.llm_inference:_load_pytorch_model:412 - 5Hz LM initialized successfully using PyTorch backend on cuda
+2026-12-02 11:19:35.541 | INFO     | acestep.inference:generate_music:662 - [generate_music] LLM usage decision: thinking=True, use_cot_caption=True, use_cot_language=True, use_cot_metas=True, need_lm_for_cot=True, llm_initialized=True, use_lm=True
+2026-12-02 11:19:35.541 | INFO     | acestep.inference:generate_music:720 - LM chunk 1/1 (infer_type=llm_dit) (size: 1, seeds: [52021])
+2026-12-02 11:19:35.541 | INFO     | acestep.llm_inference:generate_with_stop_condition:1428 - Phase 1: Using user-provided metadata (skipping generation)
+2026-12-02 11:19:35.541 | INFO     | acestep.llm_inference:generate_with_stop_condition:1482 - Phase 2: Generating audio codes...
+2026-12-02 11:19:35.570 | INFO     | acestep.llm_inference:generate_with_stop_condition:1490 - generate_with_stop_condition: formatted_prompt_with_cot=<|im_start|>system
+# Instruction
+Generate audio semantic tokens based on the given conditions:
+
+<|im_end|>
+<|im_start|>user
+# Caption
+instrumental electronic synthwave, steady four-on-the-floor drums, pulsing bass, shimmering arpeggiator, airy pads, focused puzzle game background music, hypnotic, minimal melody, clean mix, no vocals
+
+# Lyric
+[Instrumental]
+<|im_end|>
+<|im_start|>assistant
+<think>
+bpm: 128
+duration: 130
+keyscale: D minor
+timesignature: 4
+</think>
+
+
+2026-12-02 11:19:35.588 | INFO     | acestep.llm_inference:_build_unconditional_prompt:395 - CFG unconditional prompt (phase=codes, is_batch=False, negative_prompt='vocals, singing, voice, choir, speech, lyrics, chiptune, 8-bit, folk, russian'):
+<|im_start|>system
+# Instruction
+Generate audio semantic tokens based on the given conditions:
+
+<|im_end|>
+<|im_start|>user
+vocals, singing, voice, choir, speech, lyrics, chiptune, 8-bit, folk, russian<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+2026-12-02 11:20:13.538 | DEBUG    | acestep.llm_inference:parse_lm_output:2813 - Debug output text: <|audio_code_38926|><|audio_code_41608|><|audio_code_6245|><|audio_code_40814|><|audio_code_23820|><|audio_code_38698|><|audio_code_46147|><|audio_code_36919|><|audio_code_29824|><|audio_code_50399|><|audio_code_12485|><|audio_code_46947|><|audio_code_35554|><|audio_code_45058|><|audio_code_29231|><|audio_code_27288|><|audio_code_150|><|audio_code_30518|><|audio_code_14020|><|audio_code_40106|><|audio_code_55357|><|audio_code_42039|><|audio_code_58405|><|audio_code_53527|><|audio_code_22903|><|audio_code_10567|><|audio_code_41083|><|audio_code_56327|><|audio_code_28943|><|audio_code_35502|><|audio_code_53703|><|audio_code_9590|><|audio_code_18790|><|audio_code_50365|><|audio_code_14175|><|audio_code_5185|><|audio_code_58972|><|audio_code_19822|><|audio_code_59716|><|audio_code_4923|><|audio_code_17020|><|audio_code_40575|><|audio_code_26632|><|audio_code_46245|><|audio_code_2343|><|audio_code_52044|><|audio_code_45946|><|audio_code_49227|><|audio_code_36374|><|audio_code_40017|><|audio_code_34462|><|audio_code_25471|><|audio_code_11516|><|audio_code_2297|><|audio_code_16954|><|audio_code_45063|><|audio_code_19502|><|audio_code_13967|><|audio_code_22903|><|audio_code_62254|><|audio_code_59572|><|audio_code_42558|><|audio_code_33815|><|audio_code_56413|><|audio_code_7447|><|audio_code_20359|><|audio_code_23991|><|audio_code_36011|><|audio_code_703|><|audio_code_41080|><|audio_code_47644|><|audio_code_5630|><|audio_code_966|><|audio_code_61894|><|audio_code_33595|><|audio_code_38791|><|audio_code_15295|><|audio_code_1182|><|audio_code_26620|><|audio_code_11766|><|audio_code_61893|><|audio_code_46276|><|audio_code_49838|><|audio_code_37778|><|audio_code_62949|><|audio_code_2980|><|audio_code_56131|><|audio_code_18352|><|audio_code_16258|><|audio_code_29639|><|audio_code_37144|><|audio_code_59165|><|audio_code_15287|><|audio_code_14083|><|audio_code_39586|><|audio_code_40058|><|audio_code_29366|><|audio_code_37534|><|audio_code_61399|><|audio_code_20463|><|audio_code_10565|><|audio_code_41595|><|audio_code_2694|><|audio_code_52182|><|audio_code_46892|><|audio_code_7654|><|audio_code_4054|><|audio_code_18934|><|audio_code_60870|><|audio_code_38382|><|audio_code_7809|><|audio_code_59549|><|audio_code_25517|><|audio_code_61817|><|audio_code_5106|><|audio_code_17077|><|audio_code_2749|><|audio_code_34774|><|audio_code_46309|><|audio_code_2351|><|audio_code_52115|><|audio_code_41962|><|audio_code_11459|><|audio_code_35981|><|audio_code_27913|><|audio_code_12590|><|audio_code_10172|><|audio_code_11765|><|audio_code_60857|><|audio_code_29818|><|audio_code_45695|><|audio_code_16109|><|audio_code_21855|><|audio_code_22839|><|audio_code_23850|><|audio_code_47411|><|audio_code_35327|><|audio_code_33879|><|audio_code_58973|><|audio_code_58775|><|audio_code_6534|><|audio_code_12166|><|audio_code_38201|><|audio_code_2485|><|audio_code_12985|><|audio_code_49639|><|audio_code_5061|><|audio_code_1941|><|audio_code_59714|><|audio_code_36026|><|audio_code_39047|><|audio_code_4673|><|audio_code_4203|><|audio_code_28148|><|audio_code_24510|><|audio_code_61900|><|audio_code_46082|><|audio_code_39982|><|audio_code_37652|><|audio_code_63477|><|audio_code_2989|><|audio_code_4803|><|audio_code_20856|><|audio_code_16194|><|audio_code_29639|><|audio_code_24283|><|audio_code_59093|><|audio_code_20279|><|audio_code_29315|><|audio_code_52387|><|audio_code_39997|><|audio_code_29364|><|audio_code_40094|><|audio_code_63959|><|audio_code_15343|><|audio_code_191|><|audio_code_41532|><|audio_code_2566|><|audio_code_55254|><|audio_code_34085|><|audio_code_5078|><|audio_code_6613|><|audio_code_18869|><|audio_code_35270|><|audio_code_27295|><|audio_code_7746|><|audio_code_59549|><|audio_code_22957|><|audio_code_61690|><|audio_code_5114|><|audio_code_17461|><|audio_code_2749|><|audio_code_32206|><|audio_code_46310|><|audio_code_2223|><|audio_code_54539|><|audio_code_44394|><|audio_code_11396|><|audio_code_23629|><|audio_code_27842|><|audio_code_12590|><|audio_code_10108|><|audio_code_11765|><|audio_code_52987|><|audio_code_29755|><|audio_code_45119|><|audio_code_16109|><|audio_code_24407|><|audio_code_22839|><|audio_code_23786|><|audio_code_47411|><|audio_code_34815|><|audio_code_33815|><|audio_code_58909|><|audio_code_7447|><|audio_code_18822|><|audio_code_24958|><|audio_code_38266|><|audio_code_2421|><|audio_code_38650|><|audio_code_42724|><|audio_code_10181|><|audio_code_55766|><|audio_code_56781|><|audio_code_20925|><|audio_code_23495|><|audio_code_15287|><|audio_code_53406|><|audio_code_26621|><|audio_code_11774|><|audio_code_49542|><|audio_code_59011|><|audio_code_37486|><|audio_code_37770|><|audio_code_63469|><|audio_code_3053|><|audio_code_56068|><|audio_code_18361|><|audio_code_16258|><|audio_code_29127|><|audio_code_37144|><|audio_code_59165|><|audio_code_15223|><|audio_code_13572|><|audio_code_52387|><|audio_code_40061|><|audio_code_29365|><|audio_code_37534|><|audio_code_63959|><|audio_code_15279|><|audio_code_10501|><|audio_code_41020|><|audio_code_2694|><|audio_code_3478|><|audio_code_34085|><|audio_code_7646|><|audio_code_6613|><|audio_code_19373|><|audio_code_48070|><|audio_code_37846|><|audio_code_5185|><|audio_code_62109|><|audio_code_12709|><|audio_code_61691|><|audio_code_4090|><|audio_code_14446|><|audio_code_2749|><|audio_code_42959|><|audio_code_44262|><|audio_code_53615|><|audio_code_54532|><|audio_code_41898|><|audio_code_11396|><|audio_code_36493|><|audio_code_27841|><|audio_code_12590|><|audio_code_10108|><|audio_code_11765|><|audio_code_50617|><|audio_code_29756|><|audio_code_45695|><|audio_code_13549|><|audio_code_21847|><|audio_code_22839|><|audio_code_23787|><|audio_code_44915|><|audio_code_35839|><|audio_code_33879|><|audio_code_58974|><|audio_code_7447|><|audio_code_18822|><|audio_code_24958|><|audio_code_35706|><|audio_code_15213|><|audio_code_12986|><|audio_code_34279|><|audio_code_7621|><|audio_code_1941|><|audio_code_62140|><|audio_code_36026|><|audio_code_13447|><|audio_code_55938|><|audio_code_54444|><|audio_code_26108|><|audio_code_11198|><|audio_code_49030|><|audio_code_46147|><|audio_code_37454|><|audio_code_50452|><|audio_code_50669|><|audio_code_2997|><|audio_code_4803|><|audio_code_18352|><|audio_code_16194|><|audio_code_29127|><|audio_code_24276|><|audio_code_59094|><|audio_code_17655|><|audio_code_13508|><|audio_code_52387|><|audio_code_42621|><|audio_code_29877|><|audio_code_50334|><|audio_code_63959|><|audio_code_15343|><|audio_code_135|><|audio_code_41020|><|audio_code_2630|><|audio_code_3478|><|audio_code_34085|><|audio_code_7638|><|audio_code_6614|><|audio_code_19373|><|audio_code_48070|><|audio_code_27359|><|audio_code_7746|><|audio_code_59037|><|audio_code_12709|><|audio_code_61754|><|audio_code_4090|><|audio_code_14382|><|audio_code_2750|><|audio_code_42959|><|audio_code_43750|><|audio_code_2351|><|audio_code_54540|><|audio_code_44394|><|audio_code_11396|><|audio_code_36493|><|audio_code_27842|><|audio_code_12590|><|audio_code_10108|><|audio_code_11765|><|audio_code_52924|><|audio_code_29756|><|audio_code_43135|><|audio_code_13549|><|audio_code_24407|><|audio_code_22839|><|audio_code_23787|><|audio_code_44915|><|audio_code_35839|><|audio_code_33879|><|audio_code_58973|><|audio_code_7439|><|audio_code_18822|><|audio_code_24958|><|audio_code_35771|><|audio_code_15285|><|audio_code_39162|><|audio_code_40164|><|audio_code_7621|><|audio_code_4054|><|audio_code_59333|><|audio_code_20925|><|audio_code_23943|><|audio_code_15223|><|audio_code_51357|><|audio_code_26614|><|audio_code_12286|><|audio_code_49028|><|audio_code_46210|><|audio_code_39990|><|audio_code_37140|><|audio_code_63469|><|audio_code_2989|><|audio_code_56067|><|audio_code_18360|><|audio_code_16194|><|audio_code_29639|><|audio_code_24276|><|audio_code_59094|><|audio_code_17655|><|audio_code_16067|><|audio_code_52387|><|audio_code_42557|><|audio_code_29364|><|audio_code_27294|><|audio_code_63959|><|audio_code_15343|><|audio_code_703|><|audio_code_44092|><|audio_code_2565|><|audio_code_3478|><|audio_code_34021|><|audio_code_7638|><|audio_code_4054|><|audio_code_19373|><|audio_code_35270|><|audio_code_27359|><|audio_code_7746|><|audio_code_59037|><|audio_code_22957|><|audio_code_61754|><|audio_code_4602|><|audio_code_17461|><|audio_code_2749|><|audio_code_32214|><|audio_code_46310|><|audio_code_53487|><|audio_code_54539|><|audio_code_44394|><|audio_code_11396|><|audio_code_36437|><|audio_code_27842|><|audio_code_12590|><|audio_code_10108|><|audio_code_11765|><|audio_code_52924|><|audio_code_29755|><|audio_code_43014|><|audio_code_16109|><|audio_code_24407|><|audio_code_22839|><|audio_code_23786|><|audio_code_47411|><|audio_code_34807|><|audio_code_33815|><|audio_code_58909|><|audio_code_7447|><|audio_code_19334|><|audio_code_24958|><|audio_code_38266|><|audio_code_15213|><|audio_code_25786|><|audio_code_34279|><|audio_code_10181|><|audio_code_6550|><|audio_code_59342|><|audio_code_33725|><|audio_code_23495|><|audio_code_15287|><|audio_code_53398|><|audio_code_26621|><|audio_code_11774|><|audio_code_49030|><|audio_code_59011|><|audio_code_37454|><|audio_code_37770|><|audio_code_63469|><|audio_code_3053|><|audio_code_56067|><|audio_code_18353|><|audio_code_16194|><|audio_code_29127|><|audio_code_37144|><|audio_code_59165|><|audio_code_15223|><|audio_code_16132|><|audio_code_52387|><|audio_code_42621|><|audio_code_29365|><|audio_code_27294|><|audio_code_63959|><|audio_code_15279|><|audio_code_10501|><|audio_code_41020|><|audio_code_2694|><|audio_code_3478|><|audio_code_34085|><|audio_code_7638|><|audio_code_6613|><|audio_code_19373|><|audio_code_48070|><|audio_code_37846|><|audio_code_5185|><|audio_code_62109|><|audio_code_12709|><|audio_code_61691|><|audio_code_4090|><|audio_code_14446|><|audio_code_2750|><|audio_code_42967|><|audio_code_43750|><|audio_code_53615|><|audio_code_54532|><|audio_code_41898|><|audio_code_11396|><|audio_code_36493|><|audio_code_27842|><|audio_code_12590|><|audio_code_10108|><|audio_code_11765|><|audio_code_50617|><|audio_code_29756|><|audio_code_45695|><|audio_code_13549|><|audio_code_21847|><|audio_code_22839|><|audio_code_23787|><|audio_code_44915|><|audio_code_35839|><|audio_code_33879|><|audio_code_58974|><|audio_code_7447|><|audio_code_18822|><|audio_code_24958|><|audio_code_35706|><|audio_code_15213|><|audio_code_12986|><|audio_code_34279|><|audio_code_7621|><|audio_code_1941|><|audio_code_62140|><|audio_code_36026|><|audio_code_12935|><|audio_code_55938|><|audio_code_54444|><|audio_code_26108|><|audio_code_11198|><|audio_code_49030|><|audio_code_46147|><|audio_code_37454|><|audio_code_50452|><|audio_code_50669|><|audio_code_2997|><|audio_code_4803|><|audio_code_18352|><|audio_code_16194|><|audio_code_29127|><|audio_code_24277|><|audio_code_59094|><|audio_code_17655|><|audio_code_16068|><|audio_code_52387|><|audio_code_42557|><|audio_code_29877|><|audio_code_27294|><|audio_code_63959|><|audio_code_15343|><|audio_code_191|><|audio_code_41020|><|audio_code_2630|><|audio_code_3478|><|audio_code_34021|><|audio_code_7638|><|audio_code_4054|><|audio_code_19373|><|audio_code_48070|><|audio_code_27359|><|audio_code_7746|><|audio_code_59037|><|audio_code_12709|><|audio_code_61754|><|audio_code_4090|><|audio_code_14382|><|audio_code_2750|><|audio_code_42967|><|audio_code_43750|><|audio_code_2351|><|audio_code_54540|><|audio_code_44394|><|audio_code_11396|><|audio_code_36493|><|audio_code_27842|><|audio_code_12590|><|audio_code_10108|><|audio_code_11765|><|audio_code_52924|><|audio_code_29756|><|audio_code_45695|><|audio_code_13549|><|audio_code_21847|><|audio_code_22839|><|audio_code_23787|><|audio_code_44915|><|audio_code_35839|><|audio_code_33815|><|audio_code_58973|><|audio_code_7439|><|audio_code_18822|><|audio_code_24958|><|audio_code_35771|><|audio_code_15285|><|audio_code_39162|><|audio_code_40164|><|audio_code_7621|><|audio_code_4054|><|audio_code_59333|><|audio_code_33725|><|audio_code_23493|><|audio_code_59846|><|audio_code_1999|><|audio_code_24519|><|audio_code_46535|><|audio_code_16334|><|audio_code_32927|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_25351|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|im_end|>
+2026-12-02 11:20:13.539 | INFO     | acestep.llm_inference:generate_with_stop_condition:1650 - Phase 2 completed in 38.00s. Generated 650 audio codes
+2026-12-02 11:20:13.539 | INFO     | acestep.core.generation.handler.generate_music:generate_music:329 - [generate_music] Starting generation...
+2026-12-02 11:20:13.539 | INFO     | acestep.core.generation.handler.generate_music:generate_music:332 - [generate_music] Preparing inputs...
+2026-12-02 11:20:13.540 | INFO     | acestep.core.generation.handler.generate_music_request:_prepare_reference_and_source_audio:204 - [generate_music] cover task: no src_audio but audio codes provided, proceeding with codes
+2026-12-02 11:20:13.864 | INFO     | acestep.core.generation.handler.generate_music:_vram_preflight_check:157 - [generate_music] VRAM pre-flight: 5.51 GB free, ~1.15 GB needed (batch=1, duration=130s, mode=turbo).
+2026-12-02 11:20:13.864 | INFO     | acestep.core.generation.handler.progress:_start_diffusion_progress_estimator:179 - [progress] No timing history — using fallback estimate (2.5s/step for batch_size=1).  This will self-calibrate after the first generation.
+2026-12-02 11:20:13.882 | INFO     | acestep.core.generation.handler.conditioning_target:_prepare_target_latents_and_wavs:78 - [generate_music] Decoding audio codes for item 0...
+2026-12-02 11:20:14.195 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_precomputed_lm_hints:31 - [generate_music] Decoding audio codes for LM hints for item 0...
+2026-12-02 11:20:14.201 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:119 - 
+======================================================================
+2026-12-02 11:20:14.201 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:120 - 🔍 [DEBUG] DiT TEXT ENCODER INPUT (Inference)
+2026-12-02 11:20:14.201 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:121 - ======================================================================
+2026-12-02 11:20:14.201 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:122 - text_prompt:
+# Instruction
+Generate audio semantic tokens based on the given conditions:
+
+# Caption
+instrumental electronic synthwave, steady four-on-the-floor drums, pulsing bass, shimmering arpeggiator, airy pads, focused puzzle game background music, hypnotic, minimal melody, clean mix, no vocals
+
+# Metas
+- bpm: 128
+- timesignature: 4
+- keyscale: D minor
+- duration: 130 seconds
+<|endoftext|>
+
+2026-12-02 11:20:14.201 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:123 - ======================================================================
+2026-12-02 11:20:14.201 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:124 - lyrics_text:
+# Languages
+unknown
+
+# Lyric
+[Instrumental]<|endoftext|>
+2026-12-02 11:20:14.201 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:125 - ======================================================================
+
+2026-12-02 11:20:14.244 | INFO     | acestep.core.generation.handler.conditioning_embed:preprocess_batch:110 - [preprocess_batch] Inferring prompt embeddings...
+2026-12-02 11:20:14.323 | INFO     | acestep.core.generation.handler.conditioning_embed:preprocess_batch:113 - [preprocess_batch] Inferring lyric embeddings...
+2026-12-02 11:20:14.324 | INFO     | acestep.core.generation.handler.service_generate_execute:_execute_service_generate_diffusion:173 - [service_generate] Generating audio... (DiT backend: PyTorch (cuda))
+2026-12-02 11:20:14.373 | INFO     | acestep.core.generation.handler.service_generate_execute:_execute_service_generate_diffusion:276 - [service_generate] DiT diffusion via PyTorch (cuda)...
+2026-12-02 11:20:14.409 | INFO     | acestep.models.common.dcw_correction:__init__:98 - [DCW] Active — mode=double, scaler=0.0500, high_scaler=0.0200, wavelet='haar'
+2026-12-02 11:20:15.228 | INFO     | acestep.models.common.dcw_loader:get:84 - [DCW] Built DWT1D for wavelet='haar' (low-pass filter taps=2, device=cuda:0, dtype=torch.bfloat16).
+2026-12-02 11:20:17.529 | INFO     | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:42 - [generate_music] Model generation completed. Decoding latents...
+2026-12-02 11:20:17.530 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:64 - [generate_music] pred_latents: torch.Size([1, 3250, 64]), dtype=torch.bfloat16
+2026-12-02 11:20:17.531 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:65 - [generate_music] time_costs: {'encoder_time_cost': 0.030997514724731445, 'diffusion_time_cost': 3.124264717102051, 'diffusion_per_step_time_cost': 0.39053308963775635, 'total_time_cost': 3.1552622318267822, 'offload_time_cost': 0.0}
+2026-12-02 11:20:17.833 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:127 - [generate_music] Decoding latents with VAE...
+2026-12-02 11:20:17.836 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:136 - [generate_music] Before VAE decode: allocated=9.37GB, max=13.63GB
+2026-12-02 11:20:17.837 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:154 - [generate_music] Effective free VRAM before VAE decode: 5.49 GB
+2026-12-02 11:20:17.837 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:172 - [generate_music] Using tiled VAE decode to reduce VRAM usage...
+2026-12-02 11:20:17.837 | DEBUG    | acestep.core.generation.handler.memory_utils:_get_auto_decode_chunk_size:108 - [_get_auto_decode_chunk_size] Effective free VRAM: 5.49 GB
+2026-12-02 11:20:17.838 | DEBUG    | acestep.core.generation.handler.memory_utils:_should_offload_wav_to_cpu:131 - [_should_offload_wav_to_cpu] Effective free VRAM: 5.49 GB
+2026-12-02 11:20:17.838 | INFO     | acestep.core.generation.handler.vae_decode:tiled_decode:56 - [tiled_decode] chunk_size=128, offload_wav_to_cpu=True, latents_shape=torch.Size([1, 64, 3250])
+2026-12-02 11:20:17.838 | WARNING  | acestep.core.generation.handler.vae_decode_chunks:_tiled_decode_inner:39 - [tiled_decode] Reduced overlap from 64 to 32 for chunk_size=128
+2026-12-02 11:20:22.180 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:193 - [generate_music] After VAE decode: allocated=9.53GB, max=13.63GB
+2026-12-02 11:20:22.511 | INFO     | acestep.core.generation.handler.generate_music_payload:_build_generate_music_success_payload:38 - [generate_music] VAE decode completed. Preparing audio tensors...
+2026-12-02 11:20:22.511 | INFO     | acestep.core.generation.handler.generate_music_payload:_build_generate_music_success_payload:50 - [generate_music] Done! Generated 1 audio tensors.
+2026-12-02 11:20:22.802 | INFO     | acestep.inference:generate_music:1002 - [Normalization] Audio 0 BEFORE: Peak=1.0000, Target=-1.0dB
+2026-12-02 11:20:22.824 | INFO     | acestep.inference:generate_music:1007 - [Normalization] Audio 0 AFTER: Peak=0.8913
+2026-12-02 11:20:22.938 | DEBUG    | acestep.audio_utils:save_audio:319 - [AudioSaver] Saved audio to C:\Users\user\swork\Tetris\tools\audio\raw_music\_tmp_calm\57137094-fa18-fd3b-dd59-af8e04873cd8.wav (wav, 48000Hz)
+2026-12-02 11:20:22.941 | INFO     | acestep.inference:generate_music:662 - [generate_music] LLM usage decision: thinking=True, use_cot_caption=True, use_cot_language=True, use_cot_metas=True, need_lm_for_cot=True, llm_initialized=True, use_lm=True
+2026-12-02 11:20:22.941 | INFO     | acestep.inference:generate_music:720 - LM chunk 1/1 (infer_type=llm_dit) (size: 1, seeds: [41017])
+2026-12-02 11:20:22.941 | INFO     | acestep.llm_inference:generate_with_stop_condition:1428 - Phase 1: Using user-provided metadata (skipping generation)
+2026-12-02 11:20:22.941 | INFO     | acestep.llm_inference:generate_with_stop_condition:1482 - Phase 2: Generating audio codes...
+2026-12-02 11:20:22.946 | INFO     | acestep.llm_inference:generate_with_stop_condition:1490 - generate_with_stop_condition: formatted_prompt_with_cot=<|im_start|>system
+# Instruction
+Generate audio semantic tokens based on the given conditions:
+
+<|im_end|>
+<|im_start|>user
+# Caption
+instrumental electronic synthwave lounge, warm analog pads, plucky arpeggio, soft sidechained kick, deep sub bass, glassy bell lead melody, relaxed futuristic menu music, clean modern mix, no vocals
+
+# Lyric
+[Instrumental]
+<|im_end|>
+<|im_start|>assistant
+<think>
+bpm: 104
+duration: 130
+keyscale: F major
+timesignature: 4
+</think>
+
+
+2026-12-02 11:20:22.951 | INFO     | acestep.llm_inference:_build_unconditional_prompt:395 - CFG unconditional prompt (phase=codes, is_batch=False, negative_prompt='vocals, singing, voice, choir, speech, lyrics, chiptune, 8-bit, folk, russian'):
+<|im_start|>system
+# Instruction
+Generate audio semantic tokens based on the given conditions:
+
+<|im_end|>
+<|im_start|>user
+vocals, singing, voice, choir, speech, lyrics, chiptune, 8-bit, folk, russian<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+2026-12-02 11:21:02.047 | DEBUG    | acestep.llm_inference:parse_lm_output:2813 - Debug output text: <|audio_code_7338|><|audio_code_36218|><|audio_code_59801|><|audio_code_43328|><|audio_code_56816|><|audio_code_27010|><|audio_code_53112|><|audio_code_50163|><|audio_code_10690|><|audio_code_37256|><|audio_code_38345|><|audio_code_11217|><|audio_code_30592|><|audio_code_11152|><|audio_code_25062|><|audio_code_49096|><|audio_code_62440|><|audio_code_12788|><|audio_code_24513|><|audio_code_11232|><|audio_code_11771|><|audio_code_25594|><|audio_code_24032|><|audio_code_13514|><|audio_code_51643|><|audio_code_40194|><|audio_code_39722|><|audio_code_14771|><|audio_code_10112|><|audio_code_63874|><|audio_code_29139|><|audio_code_13298|><|audio_code_7473|><|audio_code_12761|><|audio_code_39890|><|audio_code_46331|><|audio_code_20474|><|audio_code_2518|><|audio_code_14288|><|audio_code_62459|><|audio_code_61371|><|audio_code_15843|><|audio_code_28001|><|audio_code_1412|><|audio_code_60868|><|audio_code_49604|><|audio_code_35520|><|audio_code_22976|><|audio_code_10689|><|audio_code_12096|><|audio_code_36801|><|audio_code_10730|><|audio_code_12680|><|audio_code_38337|><|audio_code_37348|><|audio_code_11680|><|audio_code_2432|><|audio_code_12738|><|audio_code_11728|><|audio_code_25464|><|audio_code_25540|><|audio_code_10722|><|audio_code_20464|><|audio_code_25538|><|audio_code_11747|><|audio_code_58865|><|audio_code_38345|><|audio_code_11236|><|audio_code_5618|><|audio_code_34617|><|audio_code_56259|><|audio_code_15290|><|audio_code_24505|><|audio_code_15233|><|audio_code_27010|><|audio_code_50048|><|audio_code_53632|><|audio_code_53189|><|audio_code_50112|><|audio_code_52672|><|audio_code_56256|><|audio_code_61889|><|audio_code_39872|><|audio_code_53123|><|audio_code_62458|><|audio_code_52161|><|audio_code_63936|><|audio_code_62954|><|audio_code_11202|><|audio_code_53632|><|audio_code_61897|><|audio_code_63979|><|audio_code_11496|><|audio_code_2042|><|audio_code_52586|><|audio_code_19888|><|audio_code_58826|><|audio_code_58858|><|audio_code_5560|><|audio_code_4586|><|audio_code_58874|><|audio_code_5618|><|audio_code_17898|><|audio_code_346|><|audio_code_30706|><|audio_code_59354|><|audio_code_63978|><|audio_code_61410|><|audio_code_10658|><|audio_code_53665|><|audio_code_56786|><|audio_code_5611|><|audio_code_58848|><|audio_code_40937|><|audio_code_19429|><|audio_code_48835|><|audio_code_30489|><|audio_code_53717|><|audio_code_11073|><|audio_code_60906|><|audio_code_30657|><|audio_code_15794|><|audio_code_12201|><|audio_code_53123|><|audio_code_39371|><|audio_code_46907|><|audio_code_12665|><|audio_code_2459|><|audio_code_11210|><|audio_code_62459|><|audio_code_58820|><|audio_code_5090|><|audio_code_15209|><|audio_code_62914|><|audio_code_47582|><|audio_code_29035|><|audio_code_13290|><|audio_code_1372|><|audio_code_19176|><|audio_code_17401|><|audio_code_58314|><|audio_code_19888|><|audio_code_30601|><|audio_code_53138|><|audio_code_8626|><|audio_code_30202|><|audio_code_48065|><|audio_code_60394|><|audio_code_4026|><|audio_code_39873|><|audio_code_55249|><|audio_code_7675|><|audio_code_42945|><|audio_code_62929|><|audio_code_29635|><|audio_code_30146|><|audio_code_62929|><|audio_code_55750|><|audio_code_34753|><|audio_code_50121|><|audio_code_62289|><|audio_code_36834|><|audio_code_50066|><|audio_code_38795|><|audio_code_34275|><|audio_code_44434|><|audio_code_48449|><|audio_code_62426|><|audio_code_8666|><|audio_code_43458|><|audio_code_44497|><|audio_code_8674|><|audio_code_33153|><|audio_code_49106|><|audio_code_45029|><|audio_code_33152|><|audio_code_36825|><|audio_code_54740|><|audio_code_31168|><|audio_code_31697|><|audio_code_62403|><|audio_code_46075|><|audio_code_34249|><|audio_code_57864|><|audio_code_57656|><|audio_code_55465|><|audio_code_62648|><|audio_code_16245|><|audio_code_5954|><|audio_code_11033|><|audio_code_1490|><|audio_code_10681|><|audio_code_61312|><|audio_code_13854|><|audio_code_27717|><|audio_code_24100|><|audio_code_22779|><|audio_code_10118|><|audio_code_13625|><|audio_code_15170|><|audio_code_25522|><|audio_code_8114|><|audio_code_33265|><|audio_code_15171|><|audio_code_11242|><|audio_code_46073|><|audio_code_62778|><|audio_code_14627|><|audio_code_23929|><|audio_code_12155|><|audio_code_48587|><|audio_code_15850|><|audio_code_2417|><|audio_code_63434|><|audio_code_45029|><|audio_code_28914|><|audio_code_2994|><|audio_code_12699|><|audio_code_27025|><|audio_code_54267|><|audio_code_61948|><|audio_code_20450|><|audio_code_15322|><|audio_code_52610|><|audio_code_59900|><|audio_code_61355|><|audio_code_23530|><|audio_code_12260|><|audio_code_12227|><|audio_code_4720|><|audio_code_2856|><|audio_code_2482|><|audio_code_7408|><|audio_code_25381|><|audio_code_12274|><|audio_code_20264|><|audio_code_8106|><|audio_code_4549|><|audio_code_20394|><|audio_code_23092|><|audio_code_9909|><|audio_code_22765|><|audio_code_21218|><|audio_code_2373|><|audio_code_56307|><|audio_code_8482|><|audio_code_23474|><|audio_code_56291|><|audio_code_8618|><|audio_code_13746|><|audio_code_56267|><|audio_code_20458|><|audio_code_38264|><|audio_code_1954|><|audio_code_19892|><|audio_code_20409|><|audio_code_1962|><|audio_code_17843|><|audio_code_17848|><|audio_code_20393|><|audio_code_10226|><|audio_code_17914|><|audio_code_7657|><|audio_code_14250|><|audio_code_17914|><|audio_code_56288|><|audio_code_12202|><|audio_code_17898|><|audio_code_5601|><|audio_code_14697|><|audio_code_17866|><|audio_code_5099|><|audio_code_19873|><|audio_code_28145|><|audio_code_6428|><|audio_code_60968|><|audio_code_2792|><|audio_code_61347|><|audio_code_20840|><|audio_code_9518|><|audio_code_45994|><|audio_code_18922|><|audio_code_45985|><|audio_code_53579|><|audio_code_45862|><|audio_code_42070|><|audio_code_43012|><|audio_code_62309|><|audio_code_5949|><|audio_code_63700|><|audio_code_44955|><|audio_code_17795|><|audio_code_60650|><|audio_code_42410|><|audio_code_42470|><|audio_code_45433|><|audio_code_57249|><|audio_code_4956|><|audio_code_26369|><|audio_code_59323|><|audio_code_61315|><|audio_code_28633|><|audio_code_4906|><|audio_code_63425|><|audio_code_60876|><|audio_code_54067|><|audio_code_23473|><|audio_code_10147|><|audio_code_11730|><|audio_code_26434|><|audio_code_59388|><|audio_code_7659|><|audio_code_15194|><|audio_code_39873|><|audio_code_62404|><|audio_code_34675|><|audio_code_15329|><|audio_code_2510|><|audio_code_63482|><|audio_code_60372|><|audio_code_51856|><|audio_code_46792|><|audio_code_49504|><|audio_code_52489|><|audio_code_56763|><|audio_code_39251|><|audio_code_50504|><|audio_code_35785|><|audio_code_11154|><|audio_code_53120|><|audio_code_59917|><|audio_code_50309|><|audio_code_42068|><|audio_code_39617|><|audio_code_37318|><|audio_code_37258|><|audio_code_52993|><|audio_code_63939|><|audio_code_36801|><|audio_code_40257|><|audio_code_61890|><|audio_code_24059|><|audio_code_27584|><|audio_code_27841|><|audio_code_20418|><|audio_code_61793|><|audio_code_23977|><|audio_code_25538|><|audio_code_10649|><|audio_code_14081|><|audio_code_17873|><|audio_code_10722|><|audio_code_11681|><|audio_code_1985|><|audio_code_36810|><|audio_code_24553|><|audio_code_2033|><|audio_code_63949|><|audio_code_24560|><|audio_code_1985|><|audio_code_61376|><|audio_code_11242|><|audio_code_14841|><|audio_code_53123|><|audio_code_11755|><|audio_code_40897|><|audio_code_27648|><|audio_code_37112|><|audio_code_21192|><|audio_code_60544|><|audio_code_56653|><|audio_code_12203|><|audio_code_56129|><|audio_code_12745|><|audio_code_24548|><|audio_code_9712|><|audio_code_32829|><|audio_code_7918|><|audio_code_30340|><|audio_code_20708|><|audio_code_25525|><|audio_code_31162|><|audio_code_23907|><|audio_code_1291|><|audio_code_58866|><|audio_code_59371|><|audio_code_12642|><|audio_code_58858|><|audio_code_8098|><|audio_code_13057|><|audio_code_10036|><|audio_code_7650|><|audio_code_13577|><|audio_code_62394|><|audio_code_60403|><|audio_code_29970|><|audio_code_26089|><|audio_code_10117|><|audio_code_50113|><|audio_code_41939|><|audio_code_18362|><|audio_code_10234|><|audio_code_15258|><|audio_code_39299|><|audio_code_59388|><|audio_code_61355|><|audio_code_37792|><|audio_code_987|><|audio_code_11196|><|audio_code_61380|><|audio_code_30685|><|audio_code_2467|><|audio_code_22704|><|audio_code_33080|><|audio_code_17379|><|audio_code_18144|><|audio_code_10037|><|audio_code_5003|><|audio_code_8481|><|audio_code_30706|><|audio_code_61378|><|audio_code_10020|><|audio_code_60981|><|audio_code_58470|><|audio_code_58156|><|audio_code_61172|><|audio_code_48500|><|audio_code_57315|><|audio_code_6002|><|audio_code_43395|><|audio_code_57819|><|audio_code_7611|><|audio_code_46018|><|audio_code_62426|><|audio_code_3412|><|audio_code_16177|><|audio_code_2449|><|audio_code_58828|><|audio_code_18857|><|audio_code_2442|><|audio_code_5473|><|audio_code_3498|><|audio_code_43505|><|audio_code_53636|><|audio_code_8618|><|audio_code_43505|><|audio_code_48520|><|audio_code_59874|><|audio_code_3570|><|audio_code_40777|><|audio_code_57315|><|audio_code_2538|><|audio_code_45993|><|audio_code_47074|><|audio_code_42470|><|audio_code_30665|><|audio_code_31714|><|audio_code_6299|><|audio_code_49256|><|audio_code_58609|><|audio_code_60745|><|audio_code_20402|><|audio_code_58116|><|audio_code_55114|><|audio_code_42491|><|audio_code_55105|><|audio_code_62848|><|audio_code_5782|><|audio_code_19517|><|audio_code_1036|><|audio_code_42756|><|audio_code_11076|><|audio_code_44674|><|audio_code_45379|><|audio_code_49604|><|audio_code_29441|><|audio_code_33665|><|audio_code_63437|><|audio_code_62336|><|audio_code_44928|><|audio_code_2875|><|audio_code_61410|><|audio_code_29402|><|audio_code_39747|><|audio_code_63995|><|audio_code_44818|><|audio_code_20904|><|audio_code_12715|><|audio_code_11203|><|audio_code_27531|><|audio_code_29116|><|audio_code_7602|><|audio_code_12570|><|audio_code_27025|><|audio_code_45038|><|audio_code_35643|><|audio_code_17881|><|audio_code_2452|><|audio_code_62394|><|audio_code_60404|><|audio_code_35780|><|audio_code_13299|><|audio_code_12778|><|audio_code_42048|><|audio_code_1272|><|audio_code_42872|><|audio_code_53056|><|audio_code_23915|><|audio_code_1403|><|audio_code_53504|><|audio_code_24489|><|audio_code_2491|><|audio_code_63936|><|audio_code_13876|><|audio_code_645|><|audio_code_40579|><|audio_code_680|><|audio_code_12230|><|audio_code_14721|><|audio_code_10512|><|audio_code_11257|><|audio_code_2499|><|audio_code_36768|><|audio_code_14212|><|audio_code_2499|><|audio_code_49120|><|audio_code_50960|><|audio_code_24546|><|audio_code_12673|><|audio_code_38281|><|audio_code_24538|><|audio_code_12674|><|audio_code_38272|><|audio_code_24544|><|audio_code_37357|><|audio_code_38336|><|audio_code_24024|><|audio_code_12259|><|audio_code_25536|><|audio_code_23512|><|audio_code_12226|><|audio_code_25537|><|audio_code_23512|><|audio_code_1929|><|audio_code_33218|><|audio_code_61913|><|audio_code_12264|><|audio_code_33226|><|audio_code_10714|><|audio_code_12456|><|audio_code_417|><|audio_code_2370|><|audio_code_59232|><|audio_code_2026|><|audio_code_49122|><|audio_code_20840|><|audio_code_3050|><|audio_code_7572|><|audio_code_18416|><|audio_code_8097|><|audio_code_7601|><|audio_code_59377|><|audio_code_17897|><|audio_code_2372|><|audio_code_8618|><|audio_code_58874|><|audio_code_12721|><|audio_code_6626|><|audio_code_3050|><|audio_code_53642|><|audio_code_5594|><|audio_code_5107|><|audio_code_4827|><|audio_code_39169|><|audio_code_59893|><|audio_code_61218|><|audio_code_13785|><|audio_code_5011|><|audio_code_62905|><|audio_code_19347|><|audio_code_38339|><|audio_code_15865|><|audio_code_12706|><|audio_code_40266|><|audio_code_15868|><|audio_code_59258|><|audio_code_12705|><|audio_code_2011|><|audio_code_11195|><|audio_code_59387|><|audio_code_17820|><|audio_code_2531|><|audio_code_12682|><|audio_code_62915|><|audio_code_55773|><|audio_code_59112|><|audio_code_43945|><|audio_code_53204|><|audio_code_31072|><|audio_code_59297|><|audio_code_56265|><|audio_code_43953|><|audio_code_31713|><|audio_code_52675|><|audio_code_43506|><|audio_code_44513|><|audio_code_47081|><|audio_code_55770|><|audio_code_8626|><|audio_code_62410|><|audio_code_55754|><|audio_code_46066|><|audio_code_34274|><|audio_code_53194|><|audio_code_45029|><|audio_code_31722|><|audio_code_40386|><|audio_code_55699|><|audio_code_33153|><|audio_code_62931|><|audio_code_32855|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_62151|><|audio_code_33807|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|im_end|>
+2026-12-02 11:21:02.048 | INFO     | acestep.llm_inference:generate_with_stop_condition:1650 - Phase 2 completed in 39.11s. Generated 650 audio codes
+2026-12-02 11:21:02.048 | INFO     | acestep.core.generation.handler.generate_music:generate_music:329 - [generate_music] Starting generation...
+2026-12-02 11:21:02.048 | INFO     | acestep.core.generation.handler.generate_music:generate_music:332 - [generate_music] Preparing inputs...
+2026-12-02 11:21:02.049 | INFO     | acestep.core.generation.handler.generate_music_request:_prepare_reference_and_source_audio:204 - [generate_music] cover task: no src_audio but audio codes provided, proceeding with codes
+2026-12-02 11:21:02.432 | INFO     | acestep.core.generation.handler.generate_music:_vram_preflight_check:157 - [generate_music] VRAM pre-flight: 5.34 GB free, ~1.15 GB needed (batch=1, duration=130s, mode=turbo).
+2026-12-02 11:21:02.450 | INFO     | acestep.core.generation.handler.conditioning_target:_prepare_target_latents_and_wavs:78 - [generate_music] Decoding audio codes for item 0...
+2026-12-02 11:21:02.492 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_precomputed_lm_hints:31 - [generate_music] Decoding audio codes for LM hints for item 0...
+2026-12-02 11:21:02.503 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:119 - 
+======================================================================
+2026-12-02 11:21:02.503 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:120 - 🔍 [DEBUG] DiT TEXT ENCODER INPUT (Inference)
+2026-12-02 11:21:02.503 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:121 - ======================================================================
+2026-12-02 11:21:02.503 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:122 - text_prompt:
+# Instruction
+Generate audio semantic tokens based on the given conditions:
+
+# Caption
+instrumental electronic synthwave lounge, warm analog pads, plucky arpeggio, soft sidechained kick, deep sub bass, glassy bell lead melody, relaxed futuristic menu music, clean modern mix, no vocals
+
+# Metas
+- bpm: 104
+- timesignature: 4
+- keyscale: F major
+- duration: 130 seconds
+<|endoftext|>
+
+2026-12-02 11:21:02.503 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:123 - ======================================================================
+2026-12-02 11:21:02.504 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:124 - lyrics_text:
+# Languages
+unknown
+
+# Lyric
+[Instrumental]<|endoftext|>
+2026-12-02 11:21:02.504 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:125 - ======================================================================
+
+2026-12-02 11:21:02.545 | INFO     | acestep.core.generation.handler.conditioning_embed:preprocess_batch:110 - [preprocess_batch] Inferring prompt embeddings...
+2026-12-02 11:21:02.636 | INFO     | acestep.core.generation.handler.conditioning_embed:preprocess_batch:113 - [preprocess_batch] Inferring lyric embeddings...
+2026-12-02 11:21:02.637 | INFO     | acestep.core.generation.handler.service_generate_execute:_execute_service_generate_diffusion:173 - [service_generate] Generating audio... (DiT backend: PyTorch (cuda))
+2026-12-02 11:21:02.676 | INFO     | acestep.core.generation.handler.service_generate_execute:_execute_service_generate_diffusion:276 - [service_generate] DiT diffusion via PyTorch (cuda)...
+2026-12-02 11:21:02.713 | INFO     | acestep.models.common.dcw_correction:__init__:98 - [DCW] Active — mode=double, scaler=0.0500, high_scaler=0.0200, wavelet='haar'
+2026-12-02 11:21:05.434 | INFO     | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:42 - [generate_music] Model generation completed. Decoding latents...
+2026-12-02 11:21:05.435 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:64 - [generate_music] pred_latents: torch.Size([1, 3250, 64]), dtype=torch.bfloat16
+2026-12-02 11:21:05.435 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:65 - [generate_music] time_costs: {'encoder_time_cost': 0.03699970245361328, 'diffusion_time_cost': 2.7206010818481445, 'diffusion_per_step_time_cost': 0.34007513523101807, 'total_time_cost': 2.757600784301758, 'offload_time_cost': 0.0}
+2026-12-02 11:21:05.747 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:127 - [generate_music] Decoding latents with VAE...
+2026-12-02 11:21:05.751 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:136 - [generate_music] Before VAE decode: allocated=9.53GB, max=13.63GB
+2026-12-02 11:21:05.751 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:154 - [generate_music] Effective free VRAM before VAE decode: 5.33 GB
+2026-12-02 11:21:05.751 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:172 - [generate_music] Using tiled VAE decode to reduce VRAM usage...
+2026-12-02 11:21:05.752 | DEBUG    | acestep.core.generation.handler.memory_utils:_get_auto_decode_chunk_size:108 - [_get_auto_decode_chunk_size] Effective free VRAM: 5.33 GB
+2026-12-02 11:21:05.752 | DEBUG    | acestep.core.generation.handler.memory_utils:_should_offload_wav_to_cpu:131 - [_should_offload_wav_to_cpu] Effective free VRAM: 5.33 GB
+2026-12-02 11:21:05.752 | INFO     | acestep.core.generation.handler.vae_decode:tiled_decode:56 - [tiled_decode] chunk_size=128, offload_wav_to_cpu=True, latents_shape=torch.Size([1, 64, 3250])
+2026-12-02 11:21:05.752 | WARNING  | acestep.core.generation.handler.vae_decode_chunks:_tiled_decode_inner:39 - [tiled_decode] Reduced overlap from 64 to 32 for chunk_size=128
+2026-12-02 11:21:10.048 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:193 - [generate_music] After VAE decode: allocated=9.53GB, max=13.63GB
+2026-12-02 11:21:10.390 | INFO     | acestep.core.generation.handler.generate_music_payload:_build_generate_music_success_payload:38 - [generate_music] VAE decode completed. Preparing audio tensors...
+2026-12-02 11:21:10.390 | INFO     | acestep.core.generation.handler.generate_music_payload:_build_generate_music_success_payload:50 - [generate_music] Done! Generated 1 audio tensors.
+2026-12-02 11:21:10.678 | INFO     | acestep.inference:generate_music:1002 - [Normalization] Audio 0 BEFORE: Peak=1.0000, Target=-1.0dB
+2026-12-02 11:21:10.703 | INFO     | acestep.inference:generate_music:1007 - [Normalization] Audio 0 AFTER: Peak=0.8913
+2026-12-02 11:21:10.833 | DEBUG    | acestep.audio_utils:save_audio:319 - [AudioSaver] Saved audio to C:\Users\user\swork\Tetris\tools\audio\raw_music\_tmp_menu\6237f890-0403-4402-e599-184420eb6074.wav (wav, 48000Hz)
+2026-12-02 11:21:10.848 | INFO     | acestep.inference:generate_music:662 - [generate_music] LLM usage decision: thinking=True, use_cot_caption=True, use_cot_language=True, use_cot_metas=True, need_lm_for_cot=True, llm_initialized=True, use_lm=True
+2026-12-02 11:21:10.848 | INFO     | acestep.inference:generate_music:720 - LM chunk 1/1 (infer_type=llm_dit) (size: 1, seeds: [7301])
+2026-12-02 11:21:10.848 | INFO     | acestep.llm_inference:generate_with_stop_condition:1428 - Phase 1: Using user-provided metadata (skipping generation)
+2026-12-02 11:21:10.848 | INFO     | acestep.llm_inference:generate_with_stop_condition:1482 - Phase 2: Generating audio codes...
+2026-12-02 11:21:10.853 | INFO     | acestep.llm_inference:generate_with_stop_condition:1490 - generate_with_stop_condition: formatted_prompt_with_cot=<|im_start|>system
+# Instruction
+Generate audio semantic tokens based on the given conditions:
+
+<|im_end|>
+<|im_start|>user
+# Caption
+instrumental short triumphant synthwave fanfare, bright supersaw chords, big drums, uplifting ending, no vocals
+
+# Lyric
+[Instrumental]
+<|im_end|>
+<|im_start|>assistant
+<think>
+bpm: 128
+duration: 12
+keyscale: D major
+timesignature: 4
+</think>
+
+
+2026-12-02 11:21:10.860 | INFO     | acestep.llm_inference:_build_unconditional_prompt:395 - CFG unconditional prompt (phase=codes, is_batch=False, negative_prompt='vocals, singing, voice, choir, speech, lyrics, chiptune, 8-bit, folk, russian'):
+<|im_start|>system
+# Instruction
+Generate audio semantic tokens based on the given conditions:
+
+<|im_end|>
+<|im_start|>user
+vocals, singing, voice, choir, speech, lyrics, chiptune, 8-bit, folk, russian<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+2026-12-02 11:21:14.441 | DEBUG    | acestep.llm_inference:parse_lm_output:2813 - Debug output text: <|audio_code_5062|><|audio_code_1191|><|audio_code_21308|><|audio_code_55212|><|audio_code_51853|><|audio_code_26109|><|audio_code_48461|><|audio_code_6852|><|audio_code_7171|><|audio_code_2116|><|audio_code_2180|><|audio_code_2108|><|audio_code_45220|><|audio_code_35492|><|audio_code_3021|><|audio_code_27917|><|audio_code_24957|><|audio_code_28876|><|audio_code_61758|><|audio_code_24487|><|audio_code_63236|><|audio_code_18941|><|audio_code_7390|><|audio_code_25022|><|audio_code_13774|><|audio_code_53507|><|audio_code_10387|><|audio_code_28171|><|audio_code_15371|><|audio_code_16428|><|audio_code_39050|><|audio_code_8428|><|audio_code_56061|><|audio_code_22518|><|audio_code_46870|><|audio_code_28421|><|audio_code_27011|><|audio_code_36683|><|audio_code_28183|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_48839|><|audio_code_32855|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|im_end|>
+2026-12-02 11:21:14.442 | INFO     | acestep.llm_inference:generate_with_stop_condition:1650 - Phase 2 completed in 3.59s. Generated 60 audio codes
+2026-12-02 11:21:14.442 | INFO     | acestep.core.generation.handler.generate_music:generate_music:329 - [generate_music] Starting generation...
+2026-12-02 11:21:14.442 | INFO     | acestep.core.generation.handler.generate_music:generate_music:332 - [generate_music] Preparing inputs...
+2026-12-02 11:21:14.443 | INFO     | acestep.core.generation.handler.generate_music_request:_prepare_reference_and_source_audio:204 - [generate_music] cover task: no src_audio but audio codes provided, proceeding with codes
+2026-12-02 11:21:14.734 | INFO     | acestep.core.generation.handler.generate_music:_vram_preflight_check:157 - [generate_music] VRAM pre-flight: 5.33 GB free, ~0.80 GB needed (batch=1, duration=12s, mode=turbo).
+2026-12-02 11:21:14.739 | INFO     | acestep.core.generation.handler.conditioning_target:_prepare_target_latents_and_wavs:78 - [generate_music] Decoding audio codes for item 0...
+2026-12-02 11:21:14.774 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_precomputed_lm_hints:31 - [generate_music] Decoding audio codes for LM hints for item 0...
+2026-12-02 11:21:14.782 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:119 - 
+======================================================================
+2026-12-02 11:21:14.782 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:120 - 🔍 [DEBUG] DiT TEXT ENCODER INPUT (Inference)
+2026-12-02 11:21:14.782 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:121 - ======================================================================
+2026-12-02 11:21:14.783 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:122 - text_prompt:
+# Instruction
+Generate audio semantic tokens based on the given conditions:
+
+# Caption
+instrumental short triumphant synthwave fanfare, bright supersaw chords, big drums, uplifting ending, no vocals
+
+# Metas
+- bpm: 128
+- timesignature: 4
+- keyscale: D major
+- duration: 12 seconds
+<|endoftext|>
+
+2026-12-02 11:21:14.783 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:123 - ======================================================================
+2026-12-02 11:21:14.783 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:124 - lyrics_text:
+# Languages
+unknown
+
+# Lyric
+[Instrumental]<|endoftext|>
+2026-12-02 11:21:14.783 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:125 - ======================================================================
+
+2026-12-02 11:21:14.787 | INFO     | acestep.core.generation.handler.conditioning_embed:preprocess_batch:110 - [preprocess_batch] Inferring prompt embeddings...
+2026-12-02 11:21:14.858 | INFO     | acestep.core.generation.handler.conditioning_embed:preprocess_batch:113 - [preprocess_batch] Inferring lyric embeddings...
+2026-12-02 11:21:14.858 | INFO     | acestep.core.generation.handler.service_generate_execute:_execute_service_generate_diffusion:173 - [service_generate] Generating audio... (DiT backend: PyTorch (cuda))
+2026-12-02 11:21:14.894 | INFO     | acestep.core.generation.handler.service_generate_execute:_execute_service_generate_diffusion:276 - [service_generate] DiT diffusion via PyTorch (cuda)...
+2026-12-02 11:21:14.934 | INFO     | acestep.models.common.dcw_correction:__init__:98 - [DCW] Active — mode=double, scaler=0.0500, high_scaler=0.0200, wavelet='haar'
+2026-12-02 11:21:15.504 | INFO     | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:42 - [generate_music] Model generation completed. Decoding latents...
+2026-12-02 11:21:15.505 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:64 - [generate_music] pred_latents: torch.Size([1, 300, 64]), dtype=torch.bfloat16
+2026-12-02 11:21:15.505 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:65 - [generate_music] time_costs: {'encoder_time_cost': 0.038683414459228516, 'diffusion_time_cost': 0.5700376033782959, 'diffusion_per_step_time_cost': 0.07125470042228699, 'total_time_cost': 0.6087210178375244, 'offload_time_cost': 0.0}
+2026-12-02 11:21:15.506 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:127 - [generate_music] Decoding latents with VAE...
+2026-12-02 11:21:15.508 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:136 - [generate_music] Before VAE decode: allocated=9.53GB, max=13.63GB
+2026-12-02 11:21:15.509 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:154 - [generate_music] Effective free VRAM before VAE decode: 5.33 GB
+2026-12-02 11:21:15.509 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:172 - [generate_music] Using tiled VAE decode to reduce VRAM usage...
+2026-12-02 11:21:15.509 | DEBUG    | acestep.core.generation.handler.memory_utils:_get_auto_decode_chunk_size:108 - [_get_auto_decode_chunk_size] Effective free VRAM: 5.33 GB
+2026-12-02 11:21:15.510 | DEBUG    | acestep.core.generation.handler.memory_utils:_should_offload_wav_to_cpu:131 - [_should_offload_wav_to_cpu] Effective free VRAM: 5.33 GB
+2026-12-02 11:21:15.510 | INFO     | acestep.core.generation.handler.vae_decode:tiled_decode:56 - [tiled_decode] chunk_size=128, offload_wav_to_cpu=True, latents_shape=torch.Size([1, 64, 300])
+2026-12-02 11:21:15.510 | WARNING  | acestep.core.generation.handler.vae_decode_chunks:_tiled_decode_inner:39 - [tiled_decode] Reduced overlap from 64 to 32 for chunk_size=128
+2026-12-02 11:21:15.908 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:193 - [generate_music] After VAE decode: allocated=9.53GB, max=13.63GB
+2026-12-02 11:21:16.224 | INFO     | acestep.core.generation.handler.generate_music_payload:_build_generate_music_success_payload:38 - [generate_music] VAE decode completed. Preparing audio tensors...
+2026-12-02 11:21:16.224 | INFO     | acestep.core.generation.handler.generate_music_payload:_build_generate_music_success_payload:50 - [generate_music] Done! Generated 1 audio tensors.
+2026-12-02 11:21:16.522 | INFO     | acestep.inference:generate_music:1002 - [Normalization] Audio 0 BEFORE: Peak=1.0000, Target=-1.0dB
+2026-12-02 11:21:16.524 | INFO     | acestep.inference:generate_music:1007 - [Normalization] Audio 0 AFTER: Peak=0.8913
+2026-12-02 11:21:16.536 | DEBUG    | acestep.audio_utils:save_audio:319 - [AudioSaver] Saved audio to C:\Users\user\swork\Tetris\tools\audio\raw_music\_tmp_victory\b3c0b47d-8274-a670-fa85-050a1033d6a6.wav (wav, 48000Hz)
+2026-12-02 11:21:16.538 | INFO     | acestep.inference:generate_music:662 - [generate_music] LLM usage decision: thinking=True, use_cot_caption=True, use_cot_language=True, use_cot_metas=True, need_lm_for_cot=True, llm_initialized=True, use_lm=True
+2026-12-02 11:21:16.539 | INFO     | acestep.inference:generate_music:720 - LM chunk 1/1 (infer_type=llm_dit) (size: 1, seeds: [7302])
+2026-12-02 11:21:16.539 | INFO     | acestep.llm_inference:generate_with_stop_condition:1428 - Phase 1: Using user-provided metadata (skipping generation)
+2026-12-02 11:21:16.539 | INFO     | acestep.llm_inference:generate_with_stop_condition:1482 - Phase 2: Generating audio codes...
+2026-12-02 11:21:16.545 | INFO     | acestep.llm_inference:generate_with_stop_condition:1490 - generate_with_stop_condition: formatted_prompt_with_cot=<|im_start|>system
+# Instruction
+Generate audio semantic tokens based on the given conditions:
+
+<|im_end|>
+<|im_start|>user
+# Caption
+instrumental short melancholic synth ending, slow descending pad chords, soft piano, sad game over, no vocals
+
+# Lyric
+[Instrumental]
+<|im_end|>
+<|im_start|>assistant
+<think>
+bpm: 80
+duration: 12
+keyscale: D minor
+timesignature: 4
+</think>
+
+
+2026-12-02 11:21:16.550 | INFO     | acestep.llm_inference:_build_unconditional_prompt:395 - CFG unconditional prompt (phase=codes, is_batch=False, negative_prompt='vocals, singing, voice, choir, speech, lyrics, chiptune, 8-bit, folk, russian'):
+<|im_start|>system
+# Instruction
+Generate audio semantic tokens based on the given conditions:
+
+<|im_end|>
+<|im_start|>user
+vocals, singing, voice, choir, speech, lyrics, chiptune, 8-bit, folk, russian<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+2026-12-02 11:21:20.090 | DEBUG    | acestep.llm_inference:parse_lm_output:2813 - Debug output text: <|audio_code_20259|><|audio_code_29323|><|audio_code_29492|><|audio_code_63289|><|audio_code_9539|><|audio_code_17794|><|audio_code_14529|><|audio_code_15072|><|audio_code_15096|><|audio_code_25336|><|audio_code_20160|><|audio_code_7488|><|audio_code_9984|><|audio_code_12552|><|audio_code_35720|><|audio_code_62424|><|audio_code_48536|><|audio_code_9080|><|audio_code_13801|><|audio_code_51169|><|audio_code_4481|><|audio_code_58363|><|audio_code_61923|><|audio_code_24529|><|audio_code_58362|><|audio_code_52202|><|audio_code_36314|><|audio_code_7106|><|audio_code_55274|><|audio_code_61922|><|audio_code_22819|><|audio_code_29323|><|audio_code_32052|><|audio_code_63289|><|audio_code_12099|><|audio_code_17794|><|audio_code_14529|><|audio_code_15072|><|audio_code_15096|><|audio_code_25280|><|audio_code_20224|><|audio_code_32927|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_35847|><|audio_code_37127|><|audio_code_35855|><|audio_code_35847|><|im_end|>
+2026-12-02 11:21:20.090 | INFO     | acestep.llm_inference:generate_with_stop_condition:1650 - Phase 2 completed in 3.55s. Generated 60 audio codes
+2026-12-02 11:21:20.090 | INFO     | acestep.core.generation.handler.generate_music:generate_music:329 - [generate_music] Starting generation...
+2026-12-02 11:21:20.091 | INFO     | acestep.core.generation.handler.generate_music:generate_music:332 - [generate_music] Preparing inputs...
+2026-12-02 11:21:20.091 | INFO     | acestep.core.generation.handler.generate_music_request:_prepare_reference_and_source_audio:204 - [generate_music] cover task: no src_audio but audio codes provided, proceeding with codes
+2026-12-02 11:21:20.374 | INFO     | acestep.core.generation.handler.generate_music:_vram_preflight_check:157 - [generate_music] VRAM pre-flight: 5.33 GB free, ~0.80 GB needed (batch=1, duration=12s, mode=turbo).
+2026-12-02 11:21:20.380 | INFO     | acestep.core.generation.handler.conditioning_target:_prepare_target_latents_and_wavs:78 - [generate_music] Decoding audio codes for item 0...
+2026-12-02 11:21:20.388 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_precomputed_lm_hints:31 - [generate_music] Decoding audio codes for LM hints for item 0...
+2026-12-02 11:21:20.394 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:119 - 
+======================================================================
+2026-12-02 11:21:20.394 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:120 - 🔍 [DEBUG] DiT TEXT ENCODER INPUT (Inference)
+2026-12-02 11:21:20.395 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:121 - ======================================================================
+2026-12-02 11:21:20.395 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:122 - text_prompt:
+# Instruction
+Generate audio semantic tokens based on the given conditions:
+
+# Caption
+instrumental short melancholic synth ending, slow descending pad chords, soft piano, sad game over, no vocals
+
+# Metas
+- bpm: 80
+- timesignature: 4
+- keyscale: D minor
+- duration: 12 seconds
+<|endoftext|>
+
+2026-12-02 11:21:20.395 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:123 - ======================================================================
+2026-12-02 11:21:20.395 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:124 - lyrics_text:
+# Languages
+unknown
+
+# Lyric
+[Instrumental]<|endoftext|>
+2026-12-02 11:21:20.395 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:125 - ======================================================================
+
+2026-12-02 11:21:20.399 | INFO     | acestep.core.generation.handler.conditioning_embed:preprocess_batch:110 - [preprocess_batch] Inferring prompt embeddings...
+2026-12-02 11:21:20.476 | INFO     | acestep.core.generation.handler.conditioning_embed:preprocess_batch:113 - [preprocess_batch] Inferring lyric embeddings...
+2026-12-02 11:21:20.476 | INFO     | acestep.core.generation.handler.service_generate_execute:_execute_service_generate_diffusion:173 - [service_generate] Generating audio... (DiT backend: PyTorch (cuda))
+2026-12-02 11:21:20.515 | INFO     | acestep.core.generation.handler.service_generate_execute:_execute_service_generate_diffusion:276 - [service_generate] DiT diffusion via PyTorch (cuda)...
+2026-12-02 11:21:20.559 | INFO     | acestep.models.common.dcw_correction:__init__:98 - [DCW] Active — mode=double, scaler=0.0500, high_scaler=0.0200, wavelet='haar'
+2026-12-02 11:21:21.185 | INFO     | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:42 - [generate_music] Model generation completed. Decoding latents...
+2026-12-02 11:21:21.186 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:64 - [generate_music] pred_latents: torch.Size([1, 300, 64]), dtype=torch.bfloat16
+2026-12-02 11:21:21.186 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:65 - [generate_music] time_costs: {'encoder_time_cost': 0.0429990291595459, 'diffusion_time_cost': 0.6243960857391357, 'diffusion_per_step_time_cost': 0.07804951071739197, 'total_time_cost': 0.6673951148986816, 'offload_time_cost': 0.0}
+2026-12-02 11:21:21.187 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:127 - [generate_music] Decoding latents with VAE...
+2026-12-02 11:21:21.190 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:136 - [generate_music] Before VAE decode: allocated=9.53GB, max=13.63GB
+2026-12-02 11:21:21.190 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:154 - [generate_music] Effective free VRAM before VAE decode: 5.33 GB
+2026-12-02 11:21:21.190 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:172 - [generate_music] Using tiled VAE decode to reduce VRAM usage...
+2026-12-02 11:21:21.191 | DEBUG    | acestep.core.generation.handler.memory_utils:_get_auto_decode_chunk_size:108 - [_get_auto_decode_chunk_size] Effective free VRAM: 5.33 GB
+2026-12-02 11:21:21.191 | DEBUG    | acestep.core.generation.handler.memory_utils:_should_offload_wav_to_cpu:131 - [_should_offload_wav_to_cpu] Effective free VRAM: 5.33 GB
+2026-12-02 11:21:21.191 | INFO     | acestep.core.generation.handler.vae_decode:tiled_decode:56 - [tiled_decode] chunk_size=128, offload_wav_to_cpu=True, latents_shape=torch.Size([1, 64, 300])
+2026-12-02 11:21:21.191 | WARNING  | acestep.core.generation.handler.vae_decode_chunks:_tiled_decode_inner:39 - [tiled_decode] Reduced overlap from 64 to 32 for chunk_size=128
+2026-12-02 11:21:21.558 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:193 - [generate_music] After VAE decode: allocated=9.53GB, max=13.63GB
+2026-12-02 11:21:21.896 | INFO     | acestep.core.generation.handler.generate_music_payload:_build_generate_music_success_payload:38 - [generate_music] VAE decode completed. Preparing audio tensors...
+2026-12-02 11:21:21.896 | INFO     | acestep.core.generation.handler.generate_music_payload:_build_generate_music_success_payload:50 - [generate_music] Done! Generated 1 audio tensors.
+2026-12-02 11:21:22.220 | INFO     | acestep.inference:generate_music:1002 - [Normalization] Audio 0 BEFORE: Peak=0.6680, Target=-1.0dB
+2026-12-02 11:21:22.222 | INFO     | acestep.inference:generate_music:1007 - [Normalization] Audio 0 AFTER: Peak=0.8913
+2026-12-02 11:21:22.234 | DEBUG    | acestep.audio_utils:save_audio:319 - [AudioSaver] Saved audio to C:\Users\user\swork\Tetris\tools\audio\raw_music\_tmp_defeat\4f838af2-05f1-bb67-4977-28bf0719d066.wav (wav, 48000Hz)
+DiT: True [OK] Model initialized successfully on cuda
+Main model: C:\Users\user\dev\anaconda3\envs\env_ACE_Step\checkpoints\acestep-v15-turbo
+VAE: C:\Users\user\dev\anaconda3\envs\env_ACE_Step\checkpoints\vae
+Text encoder: C:\Users\user\dev\anaconda3\envs\env_ACE_Step\checkpoints\Qwen3-Embedding-0.6B
+Dtype: torch.bfloat16
+Attention: sdpa
+Compiled: False
+Quantization: Disabled
+Offload to CPU: False
+Offload DiT to CPU: False
+MLX DiT: Disabled
+MLX VAE: Disabled
+LM: True ✅ 5Hz LM initialized successfully
+Model: C:\Users\user\dev\anaconda3\envs\env_ACE_Step\checkpoints\acestep-5Hz-lm-1.7B
+Backend: PyTorch
+Device: cuda
+Using precomputed LM hints
+Using precomputed LM hints
+calm True ✅ LM chunk 1: phase1_time: 0.00s, phase2_time: 38.00s, total_time: 38.00s
+Generation completed successfully! None
+Using precomputed LM hints
+Using precomputed LM hints
+menu True ✅ LM chunk 1: phase1_time: 0.00s, phase2_time: 39.11s, total_time: 39.11s
+Generation completed successfully! None
+Using precomputed LM hints
+Using precomputed LM hints
+victory True ✅ LM chunk 1: phase1_time: 0.00s, phase2_time: 3.59s, total_time: 3.59s
+Generation completed successfully! None
+Using precomputed LM hints
+Using precomputed LM hints
+defeat True ✅ LM chunk 1: phase1_time: 0.00s, phase2_time: 3.55s, total_time: 3.55s
+Generation completed successfully! None

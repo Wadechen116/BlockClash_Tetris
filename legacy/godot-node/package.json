@@ -1,0 +1,14 @@
+{
+  "name": "tetris-project",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Native Godot Tetris client and authoritative multiplayer backend",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "start": "node Server/src/index.js",
+    "test": "node --test Server/test/*.test.js",
+    "check": "node tools/check.mjs"
+  },
+  "dependencies": { "ws": "^8.18.0" }
+}

@@ -1,0 +1,325 @@
+{
+  "version": 1,
+  "viewBox": [
+    0,
+    0,
+    24,
+    24
+  ],
+  "strokeWidth": 1.75,
+  "tint": "source-alpha",
+  "icons": [
+    {
+      "name": "pause",
+      "file": "pause.svg",
+      "description": "Pause",
+      "sha256": "0cf030f9d6b2b6960fa62590d12be2f093e058c1b874e03101f6bb63470049df"
+    },
+    {
+      "name": "resume",
+      "file": "resume.svg",
+      "description": "Resume",
+      "sha256": "bb4b1e713465e68aeb2ce42e71b807b93c5b9d825482a2cb2dde5e924ecae579"
+    },
+    {
+      "name": "exit",
+      "file": "exit.svg",
+      "description": "Leave game",
+      "sha256": "4740a379cab048dcc52f3ac4d57b486a623c6cd7f33e57e27add7b938e0ab8c3"
+    },
+    {
+      "name": "retry",
+      "file": "retry.svg",
+      "description": "Play again",
+      "sha256": "db0db6cfc6325f0907abb809614271941118ba97d2e6f2106b1f04552d49cd43"
+    },
+    {
+      "name": "home",
+      "file": "home.svg",
+      "description": "Home",
+      "sha256": "2fb69eca8503f18eb0605b305fc80bc7dd4f309b7b54186737a4d32e05ab3964"
+    },
+    {
+      "name": "menu",
+      "file": "menu.svg",
+      "description": "Menu",
+      "sha256": "177f35828935a21f4ae48a26a21f3d99f214e6ada24c991bc39f10a5d2d828ff"
+    },
+    {
+      "name": "back",
+      "file": "back.svg",
+      "description": "Back",
+      "sha256": "0ae0d8383002decea2774cd2b18d4204af80a1309f3907c03b1f5466fb8f55ae"
+    },
+    {
+      "name": "settings",
+      "file": "settings.svg",
+      "description": "Settings",
+      "sha256": "a5f22dfbd9b2a3ad012ddcbcae69babef21ebf3bbdc19cda0622c6294e408ffa"
+    },
+    {
+      "name": "shop",
+      "file": "shop.svg",
+      "description": "Shop",
+      "sha256": "a368d05f9d6d9adc9d5debf61ac97c67a59dd6ef5d99e4bd62ba2c0f76688bce"
+    },
+    {
+      "name": "hold",
+      "file": "hold.svg",
+      "description": "Hold piece",
+      "sha256": "31071fe4b2eeefaa124d8f106681cf65460591ff15752103f760425c2080dc57"
+    },
+    {
+      "name": "rotate_cw",
+      "file": "rotate_cw.svg",
+      "description": "Rotate clockwise",
+      "sha256": "7fa6fb4026afeed5aa424e5ffc4dd5c0cb35357014d8e3fb7c69909c962e5e8f"
+    },
+    {
+      "name": "rotate_ccw",
+      "file": "rotate_ccw.svg",
+      "description": "Rotate counterclockwise",
+      "sha256": "5dded3cd7fb356b0e56fd910d56179381dde19fe524fb303c2152a42d5da3656"
+    },
+    {
+      "name": "rotate_180",
+      "file": "rotate_180.svg",
+      "description": "Half turn",
+      "sha256": "bd7fb4c7ead59c82bfa535556d6cfd9af01ad14e96be98f1b09ee0ef951f0eca"
+    },
+    {
+      "name": "move_left",
+      "file": "move_left.svg",
+      "description": "Move left",
+      "sha256": "2ac59c8cc023a5cc2f9cbcc920e408127f0940bedbf357ee0036f10117388c3f"
+    },
+    {
+      "name": "move_right",
+      "file": "move_right.svg",
+      "description": "Move right",
+      "sha256": "3e7b51681855b249330a93ae9538a26a513a693f16c5fbfb2c5270106abdd639"
+    },
+    {
+      "name": "soft_drop",
+      "file": "soft_drop.svg",
+      "description": "Soft drop",
+      "sha256": "b6ec1f1d1a36133cd5078dc27d82c295f8708fc0049e29980f792766fe978cf5"
+    },
+    {
+      "name": "hard_drop",
+      "file": "hard_drop.svg",
+      "description": "Hard drop",
+      "sha256": "614baa7ff1383d3bdb1c7ec11d8f6d463e5fc7e3baf3dd1fc079202145a3ca4c"
+    },
+    {
+      "name": "sound_on",
+      "file": "sound_on.svg",
+      "description": "Sound on",
+      "sha256": "cf6aa62f9c6424b4514aec86ba7a6a0c04d9f7bff21d1b3e21697d408e0b16d6"
+    },
+    {
+      "name": "sound_off",
+      "file": "sound_off.svg",
+      "description": "Sound off",
+      "sha256": "b67fb66924b4384d30a253d3738c53763aaddb6488adf915e1d7658e2d4d82ad"
+    },
+    {
+      "name": "music_on",
+      "file": "music_on.svg",
+      "description": "Music on",
+      "sha256": "287316aba3f09224801ad93b48fc536f7582f151a0be88c36ca71c662a8c56b2"
+    },
+    {
+      "name": "music_off",
+      "file": "music_off.svg",
+      "description": "Music off",
+      "sha256": "0149917512f45c569d4e66c228de820d7dd3dc07f13b1780cfe185d1c3d3d6da"
+    },
+    {
+      "name": "sfx",
+      "file": "sfx.svg",
+      "description": "Sound effects",
+      "sha256": "db6f2233d69dbd7afd8017b04b09bf7283e03124f59dcc57ff4bf4a2b0c74be9"
+    },
+    {
+      "name": "vibration",
+      "file": "vibration.svg",
+      "description": "Vibration",
+      "sha256": "5da8d6ccd51cd9ffd63577981651d0ae80bd3146e92491f41888aec1a971eee5"
+    },
+    {
+      "name": "vibration_off",
+      "file": "vibration_off.svg",
+      "description": "Vibration off",
+      "sha256": "935461c8600c837e6dfbdba1007c6e52b674adbafed5d1ab38280f0c26fe18b3"
+    },
+    {
+      "name": "language",
+      "file": "language.svg",
+      "description": "Language",
+      "sha256": "4d43bf2b9680cfa95a3cffbe0d319da07bccb6c1df396ff41317db61e9a8d940"
+    },
+    {
+      "name": "confirm",
+      "file": "confirm.svg",
+      "description": "Confirm",
+      "sha256": "9c3e2470a11cdc214fbdf119b49d0ca36d2e183dffba7edc333e6699041c3248"
+    },
+    {
+      "name": "cancel",
+      "file": "cancel.svg",
+      "description": "Cancel",
+      "sha256": "7c7ba4b0b3f18ce92a8d310e1052292fe31b2f4f7620c35510b528a7118f879f"
+    },
+    {
+      "name": "coin",
+      "file": "coin.svg",
+      "description": "Game coins",
+      "sha256": "99e6c92463ed862335eacc7d194682a4938fa1b521e80903028f2d6e2b063a55"
+    },
+    {
+      "name": "trophy",
+      "file": "trophy.svg",
+      "description": "Trophy",
+      "sha256": "1608c2d3a31fcb96aaaf6ba371bcb9870583b1828fc9c329cea1e25f86ea6ac5"
+    },
+    {
+      "name": "pb",
+      "file": "pb.svg",
+      "description": "Personal best",
+      "sha256": "e88f2f04dd8327200a6c8d2b0cf503ebacd8edac9fe440634e0dd5b1c8265874"
+    },
+    {
+      "name": "timer",
+      "file": "timer.svg",
+      "description": "Timer",
+      "sha256": "ea9c83accf73bfb2caae3950fa1126dac357a6261000b40ec80b186c1d7cd53b"
+    },
+    {
+      "name": "lines",
+      "file": "lines.svg",
+      "description": "Lines cleared",
+      "sha256": "5a92aa5fc6f429383d21daef23224510ae9aa2c033b88509e230cbe8640d5284"
+    },
+    {
+      "name": "level",
+      "file": "level.svg",
+      "description": "Level",
+      "sha256": "9e06588796a1c339e94df17040ef366d094a2ccfee611c6f3c80a9b4d9c4c4e5"
+    },
+    {
+      "name": "score",
+      "file": "score.svg",
+      "description": "Score",
+      "sha256": "f3cf9837f1f8f5a2cef6d977ff69fcf88d4466f431af1ae6dafd54636c6ff2ed"
+    },
+    {
+      "name": "next",
+      "file": "next.svg",
+      "description": "Next piece",
+      "sha256": "81fca59a688e74c6266ed6f780258c58db468693ed3cab23b50e8cf9246235a0"
+    },
+    {
+      "name": "combo",
+      "file": "combo.svg",
+      "description": "Combo",
+      "sha256": "6a18f2ba3c5a977c6773eea7b17255ef021d16732b18e18d9becb87443341e72"
+    },
+    {
+      "name": "mode_solo",
+      "file": "mode_solo.svg",
+      "description": "Solo",
+      "sha256": "0cbb10528de383ec0644bebcd21e0b6e44ee537b7ba312be22612cf96f94f7fc"
+    },
+    {
+      "name": "mode_cpu",
+      "file": "mode_cpu.svg",
+      "description": "CPU opponent",
+      "sha256": "f032718f8f0386397aa26072fdf206864dd62a179d0f7c791f2a2a776ca5111b"
+    },
+    {
+      "name": "mode_online",
+      "file": "mode_online.svg",
+      "description": "Online match",
+      "sha256": "786ad2d47f091c8bebf3b714c02d552531a3915621152c9e485f6e24ce6968f1"
+    },
+    {
+      "name": "mode_team",
+      "file": "mode_team.svg",
+      "description": "Team match",
+      "sha256": "ba27aa84644dbf338e9af2e617e47afca5522c9a143325edb67e7768542f995f"
+    },
+    {
+      "name": "mode_p2p",
+      "file": "mode_p2p.svg",
+      "description": "Direct peer match",
+      "sha256": "72ec4f67d5aed487f2d65277b7e18c40c8bdf42904cce1b2e5857a3c3730fa85"
+    },
+    {
+      "name": "mode_sprint",
+      "file": "mode_sprint.svg",
+      "description": "Sprint",
+      "sha256": "14b624e045ec15107772e11de2054dcc32ed334d285377d75c5fae9151b4b830"
+    },
+    {
+      "name": "mode_ultra",
+      "file": "mode_ultra.svg",
+      "description": "Timed score challenge",
+      "sha256": "5dc9161676b3f824117abacff4f75b367aae67f430f38f372cc25b6d1cb97d64"
+    },
+    {
+      "name": "mode_challenge",
+      "file": "mode_challenge.svg",
+      "description": "Challenge",
+      "sha256": "f88d05c06005541bad26f1a827f55d7a1ed4a2128465759b2115872f7c068130"
+    },
+    {
+      "name": "tutorial",
+      "file": "tutorial.svg",
+      "description": "Tutorial",
+      "sha256": "03dc05901e6d1887f58f2bde418378d012954ddc0e1b842b3bbe8258414c1dee"
+    },
+    {
+      "name": "info",
+      "file": "info.svg",
+      "description": "Information",
+      "sha256": "ebdb5fe3cde67281a763807fd63db2ed92e66c8f090d55029b602669b096a9a1"
+    },
+    {
+      "name": "help",
+      "file": "help.svg",
+      "description": "Help",
+      "sha256": "d9c10272a879e5b662e822eb8f78289e774367fdec382cb0c74cd1508f972983"
+    },
+    {
+      "name": "warning",
+      "file": "warning.svg",
+      "description": "Warning",
+      "sha256": "32f59680e4058b3e778123c988d29064da1182d033e963ddb2fd4a44449dfe95"
+    },
+    {
+      "name": "lock",
+      "file": "lock.svg",
+      "description": "Locked",
+      "sha256": "0e8d94d03ed1a8a157b1c9d30fba915b13e2906abd982613e7c36776f9ca87ed"
+    },
+    {
+      "name": "item_haste",
+      "file": "item_haste.svg",
+      "description": "Gravity up",
+      "sha256": "b8d522dd2d9c8201a2ee645916a3b83610a011f33b3b1b26b9535636ee8761c0"
+    },
+    {
+      "name": "item_slow",
+      "file": "item_slow.svg",
+      "description": "Gravity down",
+      "sha256": "9bf15835694fdcdd6d6567abff3ee3f69f0896f0ee0ba9dc02355e1175db3a70"
+    },
+    {
+      "name": "item_obscure",
+      "file": "item_obscure.svg",
+      "description": "Hide next-piece preview",
+      "sha256": "23bb9d5a716e810a66efa4db01ea0a08c67524149c56f8a287fd5298bffdf205"
+    }
+  ]
+}

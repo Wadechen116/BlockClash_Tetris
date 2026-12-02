@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <title>Sprint</title>
+  <g fill="none" stroke="#000000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 22V3m0 1h14v10H5"/><path d="M5 4h4.7v5H5Zm9.3 0H19v5h-4.7ZM9.7 9h4.6v5H9.7Z" fill="#000000" stroke="none"/>
+  </g>
+</svg>

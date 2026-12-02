@@ -1,0 +1,20 @@
+{
+ "model": "ACE-Step 1.5 acestep-v15-turbo + acestep-5Hz-lm-1.7B",
+ "task_type": "cover",
+ "thinking": false,
+ "caption": "instrumental energetic electronic synthwave, driving drums with fast hi-hats, aggressive saw bass, soaring supersaw lead, high-energy battle game music, tense, powerful, clean loud mix, no vocals",
+ "lyrics": "[Instrumental]",
+ "instrumental": true,
+ "bpm": 128,
+ "keyscale": "D minor",
+ "timesignature": "4",
+ "vocal_language": "unknown",
+ "duration": 130,
+ "inference_steps": 8,
+ "guidance_scale": 1.0,
+ "seed": 52021,
+ "lm_negative_prompt": "vocals, singing, voice, choir, speech, lyrics, chiptune, 8-bit, folk, russian",
+ "audio_cover_strength": 0.45,
+ "negative_prompt": "vocals, singing, voice, choir, speech, lyrics, chiptune, 8-bit, folk, russian",
+ "src": "calm"
+}

@@ -1,0 +1,19 @@
+{
+ "model": "ACE-Step 1.5 acestep-v15-turbo + acestep-5Hz-lm-1.7B",
+ "task_type": "text2music",
+ "thinking": true,
+ "caption": "instrumental short triumphant synthwave fanfare, bright supersaw chords, big drums, uplifting ending, no vocals",
+ "lyrics": "[Instrumental]",
+ "instrumental": true,
+ "bpm": 128,
+ "keyscale": "D major",
+ "timesignature": "4",
+ "vocal_language": "unknown",
+ "duration": 12,
+ "inference_steps": 8,
+ "guidance_scale": 1.0,
+ "seed": 7301,
+ "lm_negative_prompt": "vocals, singing, voice, choir, speech, lyrics, chiptune, 8-bit, folk, russian",
+ "negative_prompt": "vocals, singing, voice, choir, speech, lyrics, chiptune, 8-bit, folk, russian",
+ "src": null
+}

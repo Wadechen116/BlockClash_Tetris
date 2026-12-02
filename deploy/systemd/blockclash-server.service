@@ -1,0 +1,36 @@
+[Unit]
+Description=BlockClash game server (edge gateway + match worker)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=blockclash
+Group=blockclash
+ExecStart=/opt/blockclash/bin/blockclash-server --config /etc/blockclash/server.json
+# BC_NEST_TOKEN=<backend INTERNAL_API_KEY, >= 32 chars>, BC_P2P_ISSUER_KEYS=kid=<raw32 base64url>; file mode 0600, owner root
+EnvironmentFile=/etc/blockclash/server.env
+Restart=on-failure
+RestartSec=2
+# SIGTERM -> graceful shutdown: stop new matches, finish running ones (shutdown-timeout-sec)
+KillSignal=SIGTERM
+TimeoutStopSec=660
+LimitNOFILE=65536
+StateDirectory=blockclash
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/blockclash
+
+[Install]
+WantedBy=multi-user.target

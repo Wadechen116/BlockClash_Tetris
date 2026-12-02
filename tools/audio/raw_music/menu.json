@@ -1,0 +1,19 @@
+{
+ "model": "ACE-Step 1.5 acestep-v15-turbo + acestep-5Hz-lm-1.7B",
+ "task_type": "text2music",
+ "thinking": true,
+ "caption": "instrumental electronic synthwave lounge, warm analog pads, plucky arpeggio, soft sidechained kick, deep sub bass, glassy bell lead melody, relaxed futuristic menu music, clean modern mix, no vocals",
+ "lyrics": "[Instrumental]",
+ "instrumental": true,
+ "bpm": 104,
+ "keyscale": "F major",
+ "timesignature": "4",
+ "vocal_language": "unknown",
+ "duration": 130,
+ "inference_steps": 8,
+ "guidance_scale": 1.0,
+ "seed": 41017,
+ "lm_negative_prompt": "vocals, singing, voice, choir, speech, lyrics, chiptune, 8-bit, folk, russian",
+ "negative_prompt": "vocals, singing, voice, choir, speech, lyrics, chiptune, 8-bit, folk, russian",
+ "src": null
+}

@@ -1,0 +1,12 @@
+BlockClash client - third-party components
+
+1. libsodium 1.0.20 (ISC License) - https://libsodium.org
+   Fetched at configure time from the upstream release tarball, SHA-256
+   ebb65ef6ca439333c2bb41a0c1990587288da07f6c7fd07cb3a18cc18d30ce19
+   (verified against the upstream minisign signature, key RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3).
+
+2. Noto Sans TC (SIL Open Font License 1.1) - https://github.com/notofonts/noto-cjk
+   Subset OTF Regular/Bold, pinned commit f8d157532fbfaeda587e826d4cd5b21a49186f7c.
+   Full license text: third_party/OFL-NotoSansTC.txt (also embedded at :/fonts/OFL.txt).
+
+3. Qt 6.5 (LGPLv3) - dynamically linked.

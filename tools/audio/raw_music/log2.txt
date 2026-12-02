@@ -1,0 +1,94 @@
+Skipping import of cpp extensions due to incompatible torch version 2.7.1+cu128 for torchao version 0.16.0             Please see https://github.com/pytorch/ao/issues/2919 for more info
+W1202 11:22:47.983000 34284 site-packages\torch\distributed\elastic\multiprocessing\redirects.py:29] NOTE: Redirects are currently not supported in Windows or MacOs.
+2026-12-02 11:22:50.858 | WARNING  | acestep.training.trainer:<module>:40 - bitsandbytes not installed. Using standard AdamW.
+2026-12-02 11:22:50.897 | INFO     | acestep.gpu_config:get_gpu_memory_gb:578 - CUDA GPU detected: NVIDIA GeForce RTX 3080 Laptop GPU (16.0 GB)
+2026-12-02 11:22:50.897 | INFO     | acestep.gpu_config:get_gpu_tier:769 - Detected 16.00GB VRAM — treating as 16GB class GPU
+2026-12-02 11:22:51.021 | INFO     | acestep.core.generation.handler.init_service_loader:_load_main_model_from_checkpoint:174 - [initialize_service] Attempting to load model with attention implementation: sdpa
+There are modules in AutoencoderOobleck that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+2026-12-02 11:22:58.057 | INFO     | acestep.llm_inference:initialize:609 - loading 5Hz LM tokenizer... it may take 80~90s
+2026-12-02 11:23:45.551 | INFO     | acestep.llm_inference:initialize:613 - 5Hz LM tokenizer loaded successfully in 47.49 seconds
+2026-12-02 11:23:45.552 | INFO     | acestep.llm_inference:initialize:618 - Initializing constrained decoding processor...
+2026-12-02 11:23:45.552 | INFO     | acestep.llm_inference:initialize:624 - Setting constrained decoding max_duration to 480s based on GPU config (tier: tier6a)
+2026-12-02 11:23:48.271 | DEBUG    | acestep.constrained_logits_processor:_precompute_audio_code_tokens:577 - Found 1535 audio code tokens with values outside valid range [0, 63999]
+2026-12-02 11:23:52.754 | INFO     | acestep.llm_inference:initialize:632 - Constrained processor initialized in 7.20 seconds
+2026-12-02 11:23:52.755 | INFO     | acestep.llm_inference:initialize:659 - flash_attn not installed: disabling CUDA graph capture for nano-vllm (SDPA fallback uses .item() calls in paged-cache decode that are incompatible with CUDA graph capture)
+2026-12-02 11:23:52.756 | INFO     | acestep.llm_inference:initialize:671 - Triton not available: disabling CUDA graph capture for nano-vllm (CUDA graphs require torch.compile which depends on Triton)
+2026-12-02 11:23:56.335 | INFO     | acestep.llm_inference:_load_pytorch_model:412 - 5Hz LM initialized successfully using PyTorch backend on cuda
+2026-12-02 11:23:56.336 | INFO     | acestep.inference:generate_music:660 - Skipping LM for task_type='cover' - using DiT directly
+2026-12-02 11:23:56.336 | INFO     | acestep.inference:generate_music:662 - [generate_music] LLM usage decision: thinking=False, use_cot_caption=True, use_cot_language=True, use_cot_metas=True, need_lm_for_cot=True, llm_initialized=True, use_lm=False
+2026-12-02 11:23:56.336 | INFO     | acestep.inference:generate_music:834 - [generate_music] cover task: using params.caption='instrumental energetic electronic synthwave, driving drums with fast hi-hats, aggressive saw bass, soaring supersaw lead, high-energy battle game music, tense, powerful, clean loud mix, no vocals', params.lyrics='[Instrumental]'
+2026-12-02 11:23:56.336 | INFO     | acestep.inference:generate_music:835 - [generate_music] Final inputs: dit_input_caption='instrumental energetic electronic synthwave, driving drums with fast hi-hats, aggressive saw bass, soaring supersaw lead, high-energy battle game music, tense, powerful, clean loud mix, no vocals', dit_input_lyrics='[Instrumental]'
+2026-12-02 11:23:56.336 | INFO     | acestep.core.generation.handler.generate_music:generate_music:329 - [generate_music] Starting generation...
+2026-12-02 11:23:56.337 | INFO     | acestep.core.generation.handler.generate_music:generate_music:332 - [generate_music] Preparing inputs...
+2026-12-02 11:23:56.337 | INFO     | acestep.core.generation.handler.generate_music_request:_prepare_reference_and_source_audio:188 - [generate_music] Processing source audio...
+2026-12-02 11:23:56.705 | INFO     | acestep.core.generation.handler.generate_music:_vram_preflight_check:157 - [generate_music] VRAM pre-flight: 5.54 GB free, ~1.15 GB needed (batch=1, duration=130s, mode=turbo).
+2026-12-02 11:23:56.747 | INFO     | acestep.core.generation.handler.conditioning_target:_prepare_target_latents_and_wavs:104 - [generate_music] Encoding target audio to latents for item 0...
+2026-12-02 11:23:56.747 | INFO     | acestep.gpu_config:get_gpu_memory_gb:578 - CUDA GPU detected: NVIDIA GeForce RTX 3080 Laptop GPU (16.0 GB)
+2026-12-02 11:23:59.139 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:119 - 
+======================================================================
+2026-12-02 11:23:59.139 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:120 - 🔍 [DEBUG] DiT TEXT ENCODER INPUT (Inference)
+2026-12-02 11:23:59.140 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:121 - ======================================================================
+2026-12-02 11:23:59.140 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:122 - text_prompt:
+# Instruction
+Fill the audio semantic mask based on the given conditions:
+
+# Caption
+instrumental energetic electronic synthwave, driving drums with fast hi-hats, aggressive saw bass, soaring supersaw lead, high-energy battle game music, tense, powerful, clean loud mix, no vocals
+
+# Metas
+- bpm: 128
+- timesignature: 4
+- keyscale: D minor
+- duration: 130 seconds
+<|endoftext|>
+
+2026-12-02 11:23:59.140 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:123 - ======================================================================
+2026-12-02 11:23:59.140 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:124 - lyrics_text:
+# Languages
+unknown
+
+# Lyric
+[Instrumental]<|endoftext|>
+2026-12-02 11:23:59.140 | INFO     | acestep.core.generation.handler.conditioning_text:_prepare_text_conditioning_inputs:125 - ======================================================================
+
+2026-12-02 11:23:59.163 | INFO     | acestep.core.generation.handler.conditioning_embed:preprocess_batch:110 - [preprocess_batch] Inferring prompt embeddings...
+2026-12-02 11:23:59.382 | INFO     | acestep.core.generation.handler.conditioning_embed:preprocess_batch:113 - [preprocess_batch] Inferring lyric embeddings...
+2026-12-02 11:23:59.382 | INFO     | acestep.core.generation.handler.conditioning_embed:preprocess_batch:122 - [preprocess_batch] Inferring non-cover text embeddings...
+2026-12-02 11:23:59.437 | INFO     | acestep.core.generation.handler.service_generate_execute:_execute_service_generate_diffusion:173 - [service_generate] Generating audio... (DiT backend: PyTorch (cuda))
+2026-12-02 11:23:59.579 | INFO     | acestep.core.generation.handler.service_generate_execute:_execute_service_generate_diffusion:276 - [service_generate] DiT diffusion via PyTorch (cuda)...
+2026-12-02 11:23:59.824 | INFO     | acestep.models.common.dcw_correction:__init__:98 - [DCW] Active — mode=double, scaler=0.0500, high_scaler=0.0200, wavelet='haar'
+2026-12-02 11:24:00.307 | INFO     | acestep.models.common.dcw_loader:get:84 - [DCW] Built DWT1D for wavelet='haar' (low-pass filter taps=2, device=cuda:0, dtype=torch.bfloat16).
+2026-12-02 11:24:02.564 | INFO     | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:42 - [generate_music] Model generation completed. Decoding latents...
+2026-12-02 11:24:02.565 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:64 - [generate_music] pred_latents: torch.Size([1, 3250, 64]), dtype=torch.bfloat16
+2026-12-02 11:24:02.565 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_prepare_generate_music_decode_state:65 - [generate_music] time_costs: {'encoder_time_cost': 0.17199969291687012, 'diffusion_time_cost': 2.811631917953491, 'diffusion_per_step_time_cost': 0.3514539897441864, 'total_time_cost': 2.9836316108703613, 'offload_time_cost': 0.0}
+2026-12-02 11:24:02.857 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:127 - [generate_music] Decoding latents with VAE...
+2026-12-02 11:24:02.867 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:136 - [generate_music] Before VAE decode: allocated=9.52GB, max=13.63GB
+2026-12-02 11:24:02.868 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:154 - [generate_music] Effective free VRAM before VAE decode: 5.35 GB
+2026-12-02 11:24:02.868 | INFO     | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:172 - [generate_music] Using tiled VAE decode to reduce VRAM usage...
+2026-12-02 11:24:02.868 | DEBUG    | acestep.core.generation.handler.memory_utils:_get_auto_decode_chunk_size:108 - [_get_auto_decode_chunk_size] Effective free VRAM: 5.35 GB
+2026-12-02 11:24:02.869 | DEBUG    | acestep.core.generation.handler.memory_utils:_should_offload_wav_to_cpu:131 - [_should_offload_wav_to_cpu] Effective free VRAM: 5.35 GB
+2026-12-02 11:24:02.869 | INFO     | acestep.core.generation.handler.vae_decode:tiled_decode:56 - [tiled_decode] chunk_size=128, offload_wav_to_cpu=True, latents_shape=torch.Size([1, 64, 3250])
+2026-12-02 11:24:02.869 | WARNING  | acestep.core.generation.handler.vae_decode_chunks:_tiled_decode_inner:39 - [tiled_decode] Reduced overlap from 64 to 32 for chunk_size=128
+2026-12-02 11:24:07.095 | DEBUG    | acestep.core.generation.handler.generate_music_decode:_decode_generate_music_pred_latents:193 - [generate_music] After VAE decode: allocated=9.68GB, max=13.63GB
+2026-12-02 11:24:07.393 | INFO     | acestep.core.generation.handler.generate_music_payload:_build_generate_music_success_payload:38 - [generate_music] VAE decode completed. Preparing audio tensors...
+2026-12-02 11:24:07.393 | INFO     | acestep.core.generation.handler.generate_music_payload:_build_generate_music_success_payload:50 - [generate_music] Done! Generated 1 audio tensors.
+2026-12-02 11:24:07.657 | INFO     | acestep.inference:generate_music:1002 - [Normalization] Audio 0 BEFORE: Peak=1.0000, Target=-1.0dB
+2026-12-02 11:24:07.678 | INFO     | acestep.inference:generate_music:1007 - [Normalization] Audio 0 AFTER: Peak=0.8913
+2026-12-02 11:24:07.777 | DEBUG    | acestep.audio_utils:save_audio:319 - [AudioSaver] Saved audio to C:\Users\user\swork\Tetris\tools\audio\raw_music\_tmp_intense\be4646a1-329d-557f-c60c-4b1f3b0add20.wav (wav, 48000Hz)
+DiT: True [OK] Model initialized successfully on cuda
+Main model: C:\Users\user\dev\anaconda3\envs\env_ACE_Step\checkpoints\acestep-v15-turbo
+VAE: C:\Users\user\dev\anaconda3\envs\env_ACE_Step\checkpoints\vae
+Text encoder: C:\Users\user\dev\anaconda3\envs\env_ACE_Step\checkpoints\Qwen3-Embedding-0.6B
+Dtype: torch.bfloat16
+Attention: sdpa
+Compiled: False
+Quantization: Disabled
+Offload to CPU: False
+Offload DiT to CPU: False
+MLX DiT: Disabled
+MLX VAE: Disabled
+LM: True ✅ 5Hz LM initialized successfully
+Model: C:\Users\user\dev\anaconda3\envs\env_ACE_Step\checkpoints\acestep-5Hz-lm-1.7B
+Backend: PyTorch
+Device: cuda
+intense True Generation completed successfully! None

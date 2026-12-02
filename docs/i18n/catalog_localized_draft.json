@@ -1,0 +1,63 @@
+{
+  "_note": "Claude draft for Codex review (msg 054). Not production data. Native-speaker review pending for th/vi/ru/ja/ko. zh-TW mirrors backend base name/description. Effect numbers intentionally omitted (client composes them from rules).",
+  "neon": {
+    "zh-TW": {"name": "霓光競技場", "description": "青紫霓光棋盤主題。"},
+    "zh-CN": {"name": "霓光竞技场", "description": "青紫霓光棋盘主题。"},
+    "en": {"name": "Neon Arena", "description": "A cyan-and-violet neon board theme."},
+    "th": {"name": "สนามนีออน", "description": "ธีมกระดานแสงนีออนสีฟ้าอมม่วง"},
+    "vi": {"name": "Đấu trường Neon", "description": "Giao diện bàn chơi ánh neon xanh tím."},
+    "ja": {"name": "ネオンアリーナ", "description": "シアンとバイオレットのネオンが輝く盤面テーマ。"},
+    "ko": {"name": "네온 아레나", "description": "청록과 보랏빛 네온의 보드 테마."},
+    "ru": {"name": "Неоновая арена", "description": "Тема поля в бирюзово-фиолетовых неоновых тонах."}
+  },
+  "ocean": {
+    "zh-TW": {"name": "深海脈衝", "description": "沉靜海藍棋盤主題。"},
+    "zh-CN": {"name": "深海脉冲", "description": "沉静海蓝棋盘主题。"},
+    "en": {"name": "Deep Sea Pulse", "description": "A calm ocean-blue board theme."},
+    "th": {"name": "ชีพจรใต้สมุทร", "description": "ธีมกระดานสีฟ้าทะเลที่สงบนิ่ง"},
+    "vi": {"name": "Nhịp đập đại dương", "description": "Giao diện bàn chơi xanh biển tĩnh lặng."},
+    "ja": {"name": "ディープシー・パルス", "description": "静かな深海ブルーの盤面テーマ。"},
+    "ko": {"name": "심해의 맥동", "description": "차분한 바다빛 파랑의 보드 테마."},
+    "ru": {"name": "Пульс глубин", "description": "Спокойная тема поля в цвете морской волны."}
+  },
+  "sunset": {
+    "zh-TW": {"name": "落日熔金", "description": "暖橘與金色棋盤主題。"},
+    "zh-CN": {"name": "落日熔金", "description": "暖橙与金色棋盘主题。"},
+    "en": {"name": "Molten Sunset", "description": "A warm orange-and-gold board theme."},
+    "th": {"name": "อาทิตย์อัสดงสีทอง", "description": "ธีมกระดานโทนส้มอบอุ่นและสีทอง"},
+    "vi": {"name": "Hoàng hôn rực vàng", "description": "Giao diện bàn chơi tông cam ấm và vàng kim."},
+    "ja": {"name": "サンセット・ゴールド", "description": "温かなオレンジとゴールドの盤面テーマ。"},
+    "ko": {"name": "황금빛 노을", "description": "따뜻한 주황과 금빛의 보드 테마."},
+    "ru": {"name": "Золотой закат", "description": "Тёплая тема поля в оранжевых и золотых тонах."}
+  },
+  "item_haste": {
+    "zh-TW": {"name": "疾速核心", "description": "讓對手方塊下落加速，效果由對戰規則版本決定。"},
+    "zh-CN": {"name": "疾速核心", "description": "让对手方块下落加速，效果由对战规则版本决定。"},
+    "en": {"name": "Haste Core", "description": "Makes your opponent's pieces fall faster. Exact effect follows the match rules version."},
+    "th": {"name": "แกนเร่งความเร็ว", "description": "ทำให้บล็อกของคู่แข่งตกเร็วขึ้น ผลลัพธ์เป็นไปตามเวอร์ชันกติกาการแข่งขัน"},
+    "vi": {"name": "Lõi Tăng Tốc", "description": "Khiến khối của đối thủ rơi nhanh hơn. Hiệu ứng cụ thể theo phiên bản luật trận đấu."},
+    "ja": {"name": "ヘイストコア", "description": "相手のブロックの落下を速めます。効果は対戦ルールのバージョンに従います。"},
+    "ko": {"name": "가속 코어", "description": "상대 블록의 낙하 속도를 높입니다. 정확한 효과는 대전 규칙 버전을 따릅니다."},
+    "ru": {"name": "Ядро ускорения", "description": "Ускоряет падение фигур соперника. Точный эффект зависит от версии правил матча."}
+  },
+  "item_slow": {
+    "zh-TW": {"name": "緩降場", "description": "暫時減緩自己的方塊下落，提升操作餘裕。"},
+    "zh-CN": {"name": "缓降场", "description": "暂时减缓自己的方块下落，提升操作余裕。"},
+    "en": {"name": "Slowfall Field", "description": "Temporarily slows your own pieces, giving you more time to place them."},
+    "th": {"name": "สนามชะลอ", "description": "ชะลอการตกของบล็อกตัวเองชั่วคราว เพื่อให้มีเวลาวางมากขึ้น"},
+    "vi": {"name": "Trường Rơi Chậm", "description": "Tạm thời làm khối của bạn rơi chậm lại để có thêm thời gian xếp."},
+    "ja": {"name": "スローフィールド", "description": "一時的に自分のブロックの落下を遅くし、操作に余裕を作ります。"},
+    "ko": {"name": "감속 필드", "description": "잠시 내 블록의 낙하를 늦춰 조작할 여유를 줍니다."},
+    "ru": {"name": "Поле замедления", "description": "Временно замедляет падение ваших фигур, давая больше времени на ход."}
+  },
+  "item_obscure": {
+    "zh-TW": {"name": "迷霧屏障", "description": "暫時遮蔽對手的下一個方塊預覽。"},
+    "zh-CN": {"name": "迷雾屏障", "description": "暂时遮蔽对手的下一个方块预览。"},
+    "en": {"name": "Fog Veil", "description": "Temporarily hides your opponent's next-piece preview."},
+    "th": {"name": "ม่านหมอก", "description": "บดบังการแสดงบล็อกถัดไปของคู่แข่งชั่วคราว"},
+    "vi": {"name": "Màn Sương Mù", "description": "Tạm thời che phần xem trước khối tiếp theo của đối thủ."},
+    "ja": {"name": "フォグヴェール", "description": "一時的に相手のネクスト表示を隠します。"},
+    "ko": {"name": "안개 장막", "description": "잠시 상대의 다음 블록 미리보기를 가립니다."},
+    "ru": {"name": "Завеса тумана", "description": "Временно скрывает у соперника предпросмотр следующих фигур."}
+  }
+}

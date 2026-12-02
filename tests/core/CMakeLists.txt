@@ -1,0 +1,13 @@
+add_executable(bc_core_tests core_tests.cpp)
+target_link_libraries(bc_core_tests PRIVATE blockclash::core)
+if(NOT MSVC)
+  target_compile_options(bc_core_tests PRIVATE -Wall -Wextra)
+endif()
+add_test(NAME bc_core_tests COMMAND bc_core_tests)
+
+add_executable(bc_match_rules_tests match_rules_tests.cpp)
+target_link_libraries(bc_match_rules_tests PRIVATE blockclash::core)
+if(NOT MSVC)
+  target_compile_options(bc_match_rules_tests PRIVATE -Wall -Wextra)
+endif()
+add_test(NAME bc_match_rules_tests COMMAND bc_match_rules_tests)

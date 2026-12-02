@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <title>Level</title>
+  <g fill="none" stroke="#000000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 20v-5h4v5m2 0V10h4v10m2 0V4h4v16M3 21h18"/>
+  </g>
+</svg>
