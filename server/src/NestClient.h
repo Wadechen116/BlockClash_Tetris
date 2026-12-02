@@ -211,11 +211,12 @@ public:
     static QJsonObject catalogBody();        // exact /v1/catalog response body (seed catalog)
     static QJsonObject rulesDocument();      // exact itemRules() of backend/src/item-rules.ts
 
-    // ---- reservations + P2P leases (contract mock; backend routes not implemented yet) ----
+    // ---- reservations + P2P leases (contract mock aligned with backend/src/online + p2p/verifier-leases.ts) ----
     qint64 clockOffsetSec = 0;               // simulated backend (DB) clock = wall clock + offset
     qint64 mockNowSec() const;
     int dropNextReplies = 0;                 // reservation/lease routes: apply effect, then lose the reply (status 0)
-    int busyNext = 0;                        // reservation/lease routes: 503 service_busy, no effect
+    int busyNext = 0;                        // reservation/lease routes: 503 transaction_busy|verification_busy, no effect
+    int busyRetryAfterSec = 1;               // Retry-After sent with transaction_busy (backend: always 1)
     int reserveCalls = 0, commitCalls = 0, releaseCalls = 0, getReservationCalls = 0;
     int claimCalls = 0, renewCalls = 0, relinquishCalls = 0;
     std::vector<QString> reservationLog;     // "reserve:<id>" "commit:<id>" "release:<id>:<reason>" "get:<id>" in call order
@@ -233,13 +234,14 @@ public:
     bool leasesEnabled = true;               // false: claim/renew/relinquish -> 503 leases_disabled
     struct P2pLease {
         QJsonObject entry;                       // GET-queue shaped entry (registration.matchId, expiresAt, ...)
-        QString state = QStringLiteral("pending");   // pending|claimed|terminal
+        QString state = QStringLiteral("pending");   // pending|claimed|terminal|expired
         QString token, workerId;
         qint64 leaseUntil = 0, nextAttemptAt = 0;
         int attempt = 0;
         bool quarantined = false;
         QJsonObject terminalBody, terminalResponse;
-        QString terminalToken;
+        QString terminalToken, terminalWorker;
+        std::map<QString, QString> relinquishedBy;                         // token -> workerId
         std::map<QString, std::pair<QString, QJsonObject>> relinquished;   // token -> (reason, response)
     };
     std::vector<P2pLease> p2pLeases;

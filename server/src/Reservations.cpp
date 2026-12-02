@@ -219,10 +219,22 @@ void ReservationManager::onReserveReply(const QString& id, const NestResult& r) 
         if (c) c(true, {});
         return;
     }
+    if (r.httpStatus == 503 && r.upstreamCode == QLatin1String("reservations_disabled")) {
+        // definitive: admission is off, nothing was created; never downgrade to /items/consume
+        logWarn("reservation_refused", {{QStringLiteral("matchId"), id}, {QStringLiteral("status"), r.httpStatus},
+                                        {QStringLiteral("code"), r.upstreamCode}});
+        ReserveCb c = std::move(e.reserveCb);
+        finish(id, false, r.upstreamCode, nullptr);
+        if (c) c(false, r.upstreamCode);
+        return;
+    }
     if (transient(r)) {   // unknown outcome: retry the SAME request; give up -> release (404 = nothing held)
-        if (e.reserveAttempts <= reserveRetries && e.pendingReleaseReason.isEmpty()) {
+        // Never resend before Retry-After (Codex msg 079). A hint longer than the pre-start budget
+        // fails the start (release start_failed) instead of being shortened.
+        const qint64 hintMs = r.retryAfterSec > 0 ? qint64(r.retryAfterSec) * 1000LL : 0;
+        if (e.reserveAttempts <= reserveRetries && e.pendingReleaseReason.isEmpty() && hintMs <= reserveRetryBudgetMs) {
             QPointer<ReservationManager> self(this);
-            const int delay = std::max(reserveRetryDelayMs, r.retryAfterSec > 0 ? std::min(r.retryAfterSec, 5) * 1000 : 0);
+            const int delay = static_cast<int>(std::max<qint64>(reserveRetryDelayMs, hintMs));
             QTimer::singleShot(delay, this, [self, id]() { if (self) self->sendReserve(id); });
             return;
         }
@@ -332,7 +344,8 @@ void ReservationManager::retryLater(Entry& e, const NestResult& r, bool reconcil
     ++e.attempts;
     e.needsReconcile = e.needsReconcile || reconcile;
     qint64 backoff = std::min<qint64>(60000, static_cast<qint64>(baseBackoffMs) << std::min(e.attempts - 1, 6));
-    if (r.retryAfterSec > 0) backoff = std::max<qint64>(backoff, std::min(r.retryAfterSec, 60) * 1000LL);
+    // Never resend before Retry-After (Codex msg 079); the record stays durably pending meanwhile.
+    if (r.retryAfterSec > 0) backoff = std::max<qint64>(backoff, qint64(r.retryAfterSec) * 1000LL);
     e.nextMs = nowMs() + backoff;
 }
 
@@ -378,7 +391,8 @@ void ReservationManager::onFinalReply(const QString& id, const NestResult& r) {
         if (r.ok || transient(r)) {   // unexpected body or unknown outcome: reconcile, then retry the same bytes
             logWarn("reservation_commit_retry", {{QStringLiteral("matchId"), id}, {QStringLiteral("status"), r.httpStatus},
                                                  {QStringLiteral("attempts"), e.attempts + 1}});
-            retryLater(e, r, r.ok || r.httpStatus == 0);
+            // transaction_busy = confirmed rollback; any other 5xx/transport outcome is unknown -> GET first
+            retryLater(e, r, r.ok || r.httpStatus == 0 || (r.httpStatus >= 500 && r.upstreamCode != QLatin1String("transaction_busy")));
             return;
         }
         finish(id, true, r.upstreamCode, nullptr);   // 409 expired/closed/conflict, 400, 404, 413: permanent

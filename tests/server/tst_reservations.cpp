@@ -1,6 +1,6 @@
-// backend/ONLINE_RESERVATIONS_V1.md, worker side + strict contract mock. The backend routes are
-// NOT implemented yet: these tests prove the worker against a faithful in-memory state machine,
-// not against NestJS/PostgreSQL.
+// backend/ONLINE_RESERVATIONS_V1.md (final, sha256 c264ddeb...), worker side + contract mock whose
+// codes/order are aligned with backend/src/online/** (Codex msg 079). These tests prove the worker
+// against an in-memory state machine, not against NestJS/PostgreSQL (see tst_nest_live_ab).
 #include "Common.h"
 #include "Config.h"
 #include "Log.h"
@@ -168,7 +168,6 @@ private slots:
         QVERIFY(bad(reserveBody(uuid(), w, {player(a, 0, {}), player(b, 0, {})})));                       // teams 0/1 equal
         QVERIFY(bad(reserveBody(uuid(), w, {player(a, 0, {}), player(b, 1, {}), player(uuid(), 1, {})})));
         QVERIFY(bad(reserveBody(uuid(), w, {player(a, 0, {}), player(a, 1, {})})));                       // distinct players
-        QVERIFY(bad(reserveBody(uuid().toUpper(), w, {player(a, 0, {}), player(b, 1, {})})));             // lowercase UUID
         QVERIFY(bad(reserveBody(QStringLiteral("m_0123456789abcdef"), w, {player(a, 0, {}), player(b, 1, {})})));
         QJsonObject extra = reserveBody(uuid(), w, {player(a, 0, {}), player(b, 1, {})});
         extra.insert(QStringLiteral("rewards"), 5);                                                         // unknown field
@@ -179,7 +178,30 @@ private slots:
         QJsonArray eleven;
         for (int i = 0; i < 12; ++i) eleven.append(player(uuid(), i % 2, {}));
         QVERIFY(bad(reserveBody(uuid(), w, eleven)));                                                       // 2..10 players
-        // 5v5 with teams is valid shape (unknown accounts are refused separately)
+        // backend codes (online.service.ts / contracts.ts / http.ts), Codex msg 079
+        r = call([&](NestCallback cb) { nest->reserveMatch(reserveBody(uuid(), w, {player(a, 0, {}), player(uuid(), 1, {})}), cb); });
+        QCOMPARE(r.httpStatus, 404);                                                                        // unknown participant
+        QCOMPARE(r.upstreamCode, QStringLiteral("player_not_found"));
+        QJsonObject rv2 = reserveBody(uuid(), w, {player(a, 0, {}), player(b, 1, {})});
+        rv2.insert(QStringLiteral("rulesVersion"), QStringLiteral("bc-rules-2"));
+        r = call([&](NestCallback cb) { nest->reserveMatch(rv2, cb); });
+        QCOMPARE(r.httpStatus, 409);                                                                        // unsupported rules
+        QCOMPARE(r.upstreamCode, QStringLiteral("item_unavailable"));
+        r = call([&](NestCallback cb) { nest->reserveMatch(reserveBody(uuid(), w, {player(a, 0, {item(0, QStringLiteral("no_such"), 1)}), player(b, 1, {})}), cb); });
+        QCOMPARE(r.upstreamCode, QStringLiteral("item_unavailable"));
+        QJsonArray big;
+        for (int i = 0; i < 2; ++i) big.append(player(i ? b : a, i, {}));
+        QJsonObject huge = reserveBody(uuid(), w, big);
+        huge.insert(QStringLiteral("pad"), QString(17000, QLatin1Char('x')));
+        r = call([&](NestCallback cb) { nest->reserveMatch(huge, cb); });
+        QCOMPARE(r.httpStatus, 413);
+        QCOMPARE(r.upstreamCode, QStringLiteral("request_too_large"));
+        // uppercase UUIDs are accepted and canonicalized (validation.ts uuid() + toLowerCase)
+        const QString mu = uuid();
+        r = call([&](NestCallback cb) { nest->reserveMatch(reserveBody(mu.toUpper(), w.toUpper(), {player(a, 0, {}), player(b, 1, {})}), cb); });
+        QVERIFY(r.ok);
+        QCOMPARE(r.body.value(QStringLiteral("matchId")).toString(), mu);
+        QCOMPARE(call([&](NestCallback cb) { nest->getReservation(mu.toUpper(), cb); }).body.value(QStringLiteral("matchId")).toString(), mu);
         // inventory: atomic, nothing held
         const qint64 before = nest->qty(a, S);
         r = call([&](NestCallback cb) { nest->reserveMatch(reserveBody(uuid(), w, {player(a, 0, {item(0, S, 1)}), player(b, 1, {item(0, S, 1)})}), cb); });
@@ -232,6 +254,7 @@ private slots:
         QByteArray huge = commitBytes(m, results, {});
         huge.append(QByteArray(int(kCommitMaxBodyBytes), ' '));
         QCOMPARE(commit(huge).httpStatus, 413);
+        QCOMPARE(commit(huge).upstreamCode, QStringLiteral("request_too_large"));
         QCOMPARE(nest->qty(a, H), qint64(0));   // still held after all rejects
         const QByteArray good = commitBytes(m, results, {use(a, 0, 10, b), use(a, 1, 10, a)});
         NestResult r = commit(good);
@@ -244,6 +267,12 @@ private slots:
         QCOMPARE(commit(good).body, r.body);    // exact replay, no new effects
         QCOMPARE(nest->coins(a), qint64(525));
         QCOMPARE(code(commitBytes(m, {res(a, false), res(b, false)}, {})), QStringLiteral("idempotency_conflict"));
+        // terminal check precedes semantic validation (backend commit(): lock -> state -> consumption())
+        QCOMPARE(code(commitBytes(m, {res(b, false), res(a, true)}, {})), QStringLiteral("idempotency_conflict"));
+        // replay equality is on the normalized request: uppercase ids replay the same outcome
+        QByteArray upper = good;
+        upper.replace(m.toUtf8(), m.toUpper().toUtf8());
+        QCOMPARE(commit(upper).body, r.body);
         r = call([&](NestCallback cb) { nest->releaseMatch({{QStringLiteral("matchId"), m}, {QStringLiteral("reason"), QStringLiteral("aborted")}}, cb); });
         QCOMPARE(r.upstreamCode, QStringLiteral("reservation_closed"));
         nest->clockOffsetSec = 4000;   // settled stays replayable after its deadline
@@ -263,6 +292,7 @@ private slots:
         QCOMPARE(rel(m2, "shutdown").upstreamCode, QStringLiteral("idempotency_conflict"));
         QCOMPARE(rel(m2, "bogus").upstreamCode, QStringLiteral("invalid_request"));
         QCOMPARE(code(commitBytes(m2, results, {})), QStringLiteral("reservation_closed"));
+        QCOMPARE(code(commitBytes(m2, {res(a, true), res(b, true)}, {})), QStringLiteral("reservation_closed"));   // state before semantics
         QCOMPARE(rel(uuid(), "aborted").httpStatus, 404);
         // expiry: first commit at/after expiresAt loses -> refund + 409, no rewards; GET finalizes
         const QString m3 = uuid();
@@ -359,11 +389,45 @@ private slots:
         QVERIFY(!in.first);
         QCOMPARE(in.second, QStringLiteral("inventory_insufficient"));
         QCOMPARE(nest->releaseCalls, releases);
-        // backend admission off -> fail closed after bounded retries (no legacy fallback here)
+        // backend admission off (503 reservations_disabled) -> definitive: one call, no release,
+        // no legacy fallback
         nest->reservationsEnabled = false;
+        const int calls = nest->reserveCalls, rels = nest->releaseCalls;
         const auto off = reserve(uuid(), {player(a, 0, {}), player(b, 1, {})});
         QVERIFY(!off.first);
-        QCOMPARE(off.second, QStringLiteral("reservation_unavailable"));
+        QCOMPARE(off.second, QStringLiteral("reservations_disabled"));
+        QCOMPARE(nest->reserveCalls, calls + 1);
+        QCOMPARE(nest->releaseCalls, rels);
+        nest->reservationsEnabled = true;
+        // unknown participant: 404 player_not_found is definitive, nothing held/released
+        const auto unk = reserve(uuid(), {player(a, 0, {}), player(uuid(), 1, {})});
+        QCOMPARE(unk.second, QStringLiteral("player_not_found"));
+        QCOMPARE(nest->releaseCalls, rels);
+        // Retry-After is never shortened (Codex msg 079): a hint longer than the pre-start
+        // budget fails the start instead of resending early
+        nest->busyNext = 1;
+        nest->busyRetryAfterSec = 30;
+        const int c2 = nest->reserveCalls;
+        const auto ra = reserve(uuid(), {player(a, 0, {}), player(b, 1, {})});
+        QVERIFY(!ra.first);
+        QCOMPARE(ra.second, QStringLiteral("reservation_unavailable"));
+        QCOMPARE(nest->reserveCalls, c2 + 1);
+        nest->busyRetryAfterSec = 1;
+        // commit: a long Retry-After keeps the record durably pending, never resent early
+        mgr.baseBackoffMs = 10;
+        const QString m5 = uuid();
+        QVERIFY(reserve(m5, {player(a, 0, {}), player(b, 1, {})}).first);
+        nest->busyNext = 1;
+        nest->busyRetryAfterSec = 3600;
+        const int cc = nest->commitCalls;
+        QVERIFY(mgr.commit(m5, {res(a, true), res(b, false)}, {}));
+        QTRY_COMPARE(nest->commitCalls, cc + 1);
+        QTest::qWait(400);
+        QCOMPARE(nest->commitCalls, cc + 1);
+        QVERIFY(mgr.has(m5));
+        nest->busyRetryAfterSec = 1;
+        mgr.flushNow();   // operator flush
+        QTRY_VERIFY(!mgr.has(m5));
         QCOMPARE(nest->consumeCalls, 0);
         QCOMPARE(nest->settleCalls, 0);
     }

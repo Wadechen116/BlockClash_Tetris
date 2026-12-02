@@ -158,3 +158,11 @@ Rejection or expiry atomically refunds all reservations once, records the termin
 Pure tests cover registration/loadout constraints, canonical transcript bytes, strict frame bounds, signature tampering, summary hashing and per-slot consumption/target validation. Real PostgreSQL tests are present in `test/p2p-postgres.integration.test.ts`; they create an isolated random schema when `TEST_DATABASE_URL` is explicitly provided. They cover concurrent issuance idempotency, missing-signer fail-closed behavior, two-peer gating, refund/reward settlement replay, expiry/rejection and ordinary/P2P match-ID collision. Without that environment variable the suite explicitly skips and is **not** evidence of exercised database transactions.
 
 Before release: execute migrations and all PostgreSQL suites against the chosen PostgreSQL version; test refunds under concurrent purchases and failures; verify the native replay worker against the agreed final-state hash and actual business service; integrate authenticated signaling and peer key-possession proof; run both-client end-to-end and adversarial transcript tests; configure secret/key rotation, private ingress and monitoring; and validate disconnect/timeout UX. The present source milestone must not be reported as completed P2P combat-item verification end-to-end.
+
+## Optional verifier lease upgrade
+
+The original GET poll described above remains read-only. Schema 007 and the explicit
+`P2P_VERIFIER_LEASES_ENABLED=true` workflow add claim/renew/relinquish and token-bound
+verdicts. See [P2P_VERIFIER_LEASE_V1.md](P2P_VERIFIER_LEASE_V1.md); coordinate the native
+verifier upgrade before enabling. A leased task cannot fall back to tokenless finalization.
+Source and fake-provider tests do not establish a real PostgreSQL deployment.

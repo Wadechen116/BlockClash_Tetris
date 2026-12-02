@@ -8,8 +8,10 @@ import { inventoryContext } from '../inventory-ledger';
 import { CURRENCY_POLICY } from '../currency-policy';
 import { fields, identifier, object, uuid } from '../validation';
 import { canonicalBytes, signTicket, SignedTicket, TicketPayload } from './crypto';
-import { ConsumedItem, Registration, registration, TicketRequest, ticketRequest, verdict, Verdict } from './contracts';
+import { ConsumedItem, Registration, registration, TicketRequest, ticketRequest } from './contracts';
 import { consumptionFromLog, parseInputLog, parseSummary, Summary, summaryHash, verifyResultSignature } from './transcript';
+import { LeaseOwner, leasedRejection, leasedVerdict, leasesEnabled } from './lease-contracts';
+import { LeaseMatch, LeaseMatchExpired, VerifierLeases } from './verifier-leases';
 
 const TERMINAL = new Set(['settled', 'rejected', 'expired']);
 const EXPIRY_BATCH_SIZE = 50;
@@ -57,13 +59,14 @@ function signingConfiguration(): { kid: string; key: KeyObject } {
 
 @Injectable()
 export class P2pService implements OnModuleInit, OnModuleDestroy {
+  private readonly verifierLeases: VerifierLeases;
   private sweepTimer?: NodeJS.Timeout;
   private sweeping = false;
   // Keep PostgreSQL's full timestamp precision; a JS Date would truncate microseconds and can
   // repeatedly select the same poison page even though its cursor supposedly moved forward.
   private sweepCursor?: { expiresAt: string; matchId: string };
   constructor(@Inject(Database) private readonly database: Database,
-    @Inject(EconomyService) private readonly economy: EconomyService) {}
+    @Inject(EconomyService) private readonly economy: EconomyService) { this.verifierLeases = new VerifierLeases(database); }
 
   onModuleInit(): void {
     this.sweepTimer = setInterval(() => {
@@ -74,10 +77,29 @@ export class P2pService implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy(): void { if (this.sweepTimer) clearInterval(this.sweepTimer); }
 
   private async lockMatch(sql: SqlConnection, matchId: string): Promise<MatchRow> {
-    await sql.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`match:${matchId}`]);
+    await sql.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`match:${matchId.toLowerCase()}`]);
     const row = (await sql.query('SELECT * FROM p2p_matches WHERE match_id=$1 FOR UPDATE', [matchId])).rows[0];
     if (!row) throw new ApiError('match_not_found', 'P2P match is unavailable.', 404);
     return row as MatchRow;
+  }
+  private async fencedMatch(matchId: string, owner: LeaseOwner | undefined,
+    work: (sql: SqlConnection, match: MatchRow) => Promise<unknown>): Promise<unknown> {
+    const outcome = await this.database.transaction(async (sql) => {
+      const match = await this.lockMatch(sql, matchId);
+      try {
+        await this.verifierLeases.assertFinalization(sql, matchId, match.state, owner);
+        return { expired: false as const, response: await work(sql, match) };
+      }
+      catch (error) {
+        if (!(error instanceof LeaseMatchExpired)) throw error;
+        // Commit the existing deadline refund policy before returning 409 outside the tx.
+        // Throwing inside this callback would roll back the refund together with the verdict.
+        await this.expireLocked(sql, match);
+        return { expired: true as const };
+      }
+    });
+    if (outcome.expired) throw new ApiError('claim_expired', 'Match deadline has passed.', 409);
+    return outcome.response;
   }
   private async players(sql: SqlConnection, matchId: string): Promise<PlayerRow[]> {
     return (await sql.query('SELECT player_id,slot,session_pub_key FROM p2p_match_players WHERE match_id=$1 ORDER BY slot', [matchId])).rows as PlayerRow[];
@@ -105,7 +127,11 @@ export class P2pService implements OnModuleInit, OnModuleDestroy {
   async register(input: unknown): Promise<unknown> {
     const request = registration(input);
     return this.database.transaction(async (sql) => {
-      await sql.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`match:${request.matchId}`]);
+      await sql.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`match:${request.matchId.toLowerCase()}`]);
+      if ((await sql.query('SELECT 1 FROM online_matches WHERE match_id::text=$1', [request.matchId.toLowerCase()])).rowCount
+        || (await sql.query("SELECT 1 FROM item_consumptions WHERE lower(context->>'matchId')=$1 LIMIT 1", [request.matchId.toLowerCase()])).rowCount) {
+        throw new ApiError('idempotency_conflict', 'Match ID is already used by an online match or item consumption.', 409);
+      }
       const prior = (await sql.query('SELECT registration,expires_at,state FROM p2p_matches WHERE match_id=$1 FOR UPDATE', [request.matchId])).rows[0];
       if (prior) {
         if (!same(prior.registration, request)) throw new ApiError('idempotency_conflict', 'Match registration is immutable.', 409);
@@ -243,17 +269,31 @@ export class P2pService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  private async verificationEntry(sql: SqlConnection, match: LeaseMatch): Promise<Record<string, unknown>> {
+    const tickets = await this.tickets(sql, match.match_id);
+    const signatures = (await sql.query('SELECT player_id,session_sig FROM p2p_submissions WHERE match_id=$1 ORDER BY player_id', [match.match_id])).rows;
+    return { registration: match.registration, rules: itemRules(), summary: match.summary, summaryHash: match.summary_hash,
+      inputLogHash: match.input_log_hash, inputLog: match.input_log, tickets: tickets.map((row) => row.signed_ticket), signatures,
+      expiresAt: Math.floor(match.expires_at.getTime() / 1000) };
+  }
+  async claimVerification(input: unknown): Promise<unknown> {
+    return this.verifierLeases.claim(input, (sql, match) => this.verificationEntry(sql, match));
+  }
+  async renewVerification(input: unknown): Promise<unknown> { return this.verifierLeases.renew(input); }
+  async relinquishVerification(input: unknown): Promise<unknown> { return this.verifierLeases.relinquish(input); }
+  async verificationLeaseStats(): Promise<unknown> { return this.verifierLeases.stats(); }
+
   /** Called exclusively by the independently trusted replay worker after complete simulation. */
   async verified(input: unknown): Promise<unknown> {
-    const request: Verdict = verdict(input);
-    await this.expireOne(request.matchId);
-    return this.database.transaction(async (sql) => {
-      const match = await this.lockMatch(sql, request.matchId);
+    const { request, owner } = leasedVerdict(input);
+    if (!leasesEnabled() && !owner) await this.expireOne(request.matchId);
+    return this.fencedMatch(request.matchId, owner, async (sql, match) => {
       if (match.state === 'settled') {
         if (!same(match.terminal_request, request)) throw new ApiError('idempotency_conflict', 'Verified verdict is immutable.', 409);
         return match.terminal_response;
       }
-      this.active(match);
+      if ((owner || leasesEnabled()) && TERMINAL.has(match.state)) throw new ApiError('idempotency_conflict', 'Match has a different terminal verdict.', 409);
+      if (!owner && !leasesEnabled()) this.active(match);
       if (match.state !== 'pending_verification' || !match.summary || match.summary_hash !== request.summaryHash || match.input_log_hash !== request.inputLogHash || match.summary.winnerId !== request.winnerId) throw new ApiError('verdict_mismatch', 'Verdict does not match two agreed participant summaries.', 409);
       const players = await this.players(sql, request.matchId);
       const tickets = await this.tickets(sql, request.matchId);
@@ -261,9 +301,10 @@ export class P2pService implements OnModuleInit, OnModuleDestroy {
       const log = parseInputLog(match.input_log, match.summary.finalFrame);
       const expected = consumptionFromLog(log, [tickets[0]!.signed_ticket, tickets[1]!.signed_ticket]);
       if (!same(expected, request.consumed)) throw new ApiError('consumption_mismatch', 'Worker consumption must exactly match the signed transcript.', 409);
-      await this.lockAccounts(sql, players);
       // Shared match settlement key prevents duplicate credit through another internal route.
       if ((await sql.query('SELECT 1 FROM match_settlements WHERE match_id=$1', [request.matchId])).rowCount) throw new ApiError('idempotency_conflict', 'Match rewards were already settled elsewhere.', 409);
+      await this.lockAccounts(sql, players);
+      await this.verifierLeases.assertFinalization(sql, request.matchId, match.state, owner);
       const slotCounts = new Map<string, number>();
       for (const row of log.rows) if (row.length === 4) for (const use of row[3]) {
         const key = `${tickets[use.player]!.player_id}:${use.slot}`;
@@ -281,26 +322,28 @@ export class P2pService implements OnModuleInit, OnModuleDestroy {
       const response = { matchId: request.matchId, state: 'settled', summaryHash: request.summaryHash, results };
       await sql.query('INSERT INTO match_settlements(match_id,request,response) VALUES($1,$2::jsonb,$3::jsonb)', [request.matchId, JSON.stringify({ p2pVerdict: request }), JSON.stringify(response)]);
       await sql.query("UPDATE p2p_matches SET state='settled',terminal_request=$2::jsonb,terminal_response=$3::jsonb,finalized_at=now() WHERE match_id=$1", [request.matchId, JSON.stringify(request), JSON.stringify(response)]);
+      await this.verifierLeases.finalized(sql, request.matchId, owner);
       return response;
     });
   }
 
   async reject(input: unknown): Promise<unknown> {
-    const body = object(input); fields(body, ['matchId', 'reason']);
-    const matchId = identifier(body.matchId, 'match ID', 8, 128), reason = identifier(body.reason, 'rejection reason', 1, 64);
-    return this.database.transaction(async (sql) => {
-      const match = await this.lockMatch(sql, matchId);
-      const request = { matchId, reason };
+    const { request, owner } = leasedRejection(input);
+    const { matchId, reason } = request;
+    return this.fencedMatch(matchId, owner, async (sql, match) => {
       if (match.state === 'rejected') {
         if (!same(match.terminal_request, request)) throw new ApiError('idempotency_conflict', 'Rejection verdict is immutable.', 409);
         return match.terminal_response;
       }
+      if ((owner || leasesEnabled()) && TERMINAL.has(match.state)) throw new ApiError('idempotency_conflict', 'Match has a different terminal verdict.', 409);
       if (TERMINAL.has(match.state)) throw new ApiError('match_closed', 'P2P match is already finalized.', 409);
       const players = await this.players(sql, matchId);
       await this.lockAccounts(sql, players);
+      await this.verifierLeases.assertFinalization(sql, matchId, match.state, owner);
       await this.finalizeReservations(sql, matchId, [], new Map(), 'p2p.refund_rejected');
       const response = { matchId, state: 'rejected', reason, results: [] };
       await sql.query("UPDATE p2p_matches SET state='rejected',terminal_request=$2::jsonb,terminal_response=$3::jsonb,finalized_at=now() WHERE match_id=$1", [matchId, JSON.stringify(request), JSON.stringify(response)]);
+      await this.verifierLeases.finalized(sql, matchId, owner);
       return response;
     });
   }
@@ -328,7 +371,7 @@ export class P2pService implements OnModuleInit, OnModuleDestroy {
   private async tryLockSweepMatch(sql: SqlConnection, matchId: string): Promise<MatchRow | null> {
     // Match advisory lock MUST precede the row lock, just like registration/settlement.
     // Taking candidate rows FOR UPDATE SKIP LOCKED first would invert that order and deadlock.
-    const acquired = (await sql.query('SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS acquired', [`match:${matchId}`])).rows[0]?.acquired;
+    const acquired = (await sql.query('SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS acquired', [`match:${matchId.toLowerCase()}`])).rows[0]?.acquired;
     if (acquired !== true) return null;
     // The advisory lock excludes cooperating workers; SKIP LOCKED also avoids waiting on a
     // row held by an administrative transaction which did not take the advisory lock.
@@ -340,13 +383,17 @@ export class P2pService implements OnModuleInit, OnModuleDestroy {
       const match = skipBusy ? await this.tryLockSweepMatch(sql, matchId) : await this.lockMatch(sql, matchId);
       if (!match) return false;
       if (TERMINAL.has(match.state) || !this.deadlinePassed(match)) return false;
-      const players = await this.players(sql, matchId);
-      await this.lockAccounts(sql, players);
-      await this.finalizeReservations(sql, matchId, [], new Map(), 'p2p.refund_expired');
-      const response = { matchId, state: 'expired', results: [] };
-      await sql.query("UPDATE p2p_matches SET state='expired',terminal_response=$2::jsonb,finalized_at=now() WHERE match_id=$1", [matchId, JSON.stringify(response)]);
+      await this.expireLocked(sql, match);
       return true;
     });
+  }
+  private async expireLocked(sql: SqlConnection, match: MatchRow): Promise<void> {
+    const matchId = match.match_id;
+    const players = await this.players(sql, matchId);
+    await this.lockAccounts(sql, players);
+    await this.finalizeReservations(sql, matchId, [], new Map(), 'p2p.refund_expired');
+    const response = { matchId, state: 'expired', results: [] };
+    await sql.query("UPDATE p2p_matches SET state='expired',terminal_response=$2::jsonb,finalized_at=now() WHERE match_id=$1", [matchId, JSON.stringify(response)]);
   }
 
   async sweepExpired(): Promise<{ expired: number }> {

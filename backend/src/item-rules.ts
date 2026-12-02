@@ -12,6 +12,11 @@ const definitions = [
   { sku: 'item_obscure', itemId: 3, kind: 'preview_hide', cooldownFrames: 600, durationFrames: 240,
     magnitude: 1, target: 'opponent', stack: 'refresh_max' },
 ];
+// v1 native loadouts map the immutable rules array to slots 0..7. Reject an
+// incompatible future publication instead of exposing rules no worker can reserve.
+if (definitions.length > 8 || new Set(definitions.map(item => item.sku)).size !== definitions.length) {
+  throw new Error('Item rules exceed the v1 slot contract or contain duplicate SKUs.');
+}
 const payload = { rulesVersion: 'bc-rules-1', coreRulesVersion: 1, ticksPerSecond: 60,
   contentVersion: 1, draft: true, items: definitions };
 const serialized = canonicalBytes(payload).toString('utf8');

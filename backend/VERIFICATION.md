@@ -5,12 +5,12 @@ This is evidence for the current development milestone, not approval for a comme
 | Check | Observed result |
 |---|---|
 | `npm run build` with Node 22.22.1 and pinned Nest 12.6.3 | Passed |
-| `npm test` after catalog localization and Unicode validation | 87 tests passed, 0 failed; four PostgreSQL suites explicitly skipped; log `../build-codex-core/catalog-localization-backend-tests.log` |
+| `npm test` after online reservations and verifier leases | 124 tests passed, 0 failed; five PostgreSQL suites explicitly skipped in this run; log `../build-codex-core/reservations-backend-tests.log` |
 | Live-presence HTTP integration | 3 tests passed using the actual PresenceModule, guards, parser and collector over loopback HTTP without PostgreSQL or provider doubles; 800-player snapshots, authorization, replay/order and deduplication covered |
 | Live-presence timing and capacity | 10 fake-clock tests passed, including exact lease expiry, clock jumps, capacity, identity history and null-vs-zero semantics |
 | Native C++ to actual Nest presence bridge | Independent `presenceLiveBackend` run passed (3 QtTest totals including init/cleanup, no skips), 511 ms; actual HTTP client, guards, collector and admin overview, no database; log `../build-codex-core/presence-live-cpp-nest.txt` |
 | Shared virtual-currency policy | 6 tests passed with real business services and SQL-protocol fakes; common grant/rewards, purchases, insufficient funds, exact replay and detached metadata verified |
-| Real PostgreSQL economy, P2P, inventory-ledger and catalog-localization integration suites | All 4 explicitly skipped: database configuration deferred by user; Node's aggregate skipped-test counter is 0 because skipped suites contain no executed child tests |
+| Real PostgreSQL integration suites | Five suites explicitly skipped in the full run; the subsequently added verifier-lease suite separately reported SKIP. All six remain unverified because database configuration is deferred; Node's aggregate skipped counter excludes empty suites |
 | `npm audit` after dependency update | 0 reported vulnerabilities at verification time |
 | `npm audit --omit=dev` | 0 reported vulnerabilities at verification time |
 | Pure C++ core and match rules | Independent Linux GCC 15.2 Debug build with `BC_WERROR=ON`; CTest passed 2/2 executables, 2.24 seconds |
@@ -34,11 +34,11 @@ The initial HTTP run found malformed JSON returning 500 across the ESM/CommonJS 
 | File | SHA-256 |
 |---|---|
 | `package-lock.json` | `c661f8eb20525d106bf910c70395a94229aa31ba92a99f728d4168e89f69f8f7` |
-| `src/http.ts` | `b0874bd4a8e2242078e2c8e1be04161cfc2ada6af758cce56c34672a2071a006` |
+| `src/http.ts` | `76a24b87597fff8c1719a46377bcd7fb435f868648970e292a8d63dddc4a40d8` |
 | `src/presence/presence.service.ts` | `125164db933b2113d6e3e6b81dced332332c790031e082ad8423d2f93b27abb7` |
 | `src/presence/presence.controller.ts` | `8c48326ba68f802283bc710a4ed9f1c5eeb9886b8eb519a1f1f163d4b44302d3` |
 | `src/currency-policy.ts` | `5264814a4d71aa05eff0207693cdfff9f5fb2293730954473b42420707041ef8` |
-| `src/database.ts` (schema 5) | `303b8b45cf3bc88359dddb42c6be5bbcba666f52775beff8923400aae85d7a0d` |
+| `src/database.ts` (schema 7) | `838bd99b2413df67b4b268ab824bdeb33a0f252c9469184fb32c3394ae055984` |
 | `src/transaction.ts` | `4c2ba04171147a9561e809e71ac199541a768a677ccfa0a675721b8f34bb8861` |
 | `migrations/004_inventory_ledger.sql` | `3414de21644902a580132900e33338cc56ee8cabd152fb5caf29a328bd147c66` |
 | `src/security.ts` | `621fdf56d530b7fdddfeb2ba91939630047a4f414bd8b001be585a9776236283` |
@@ -128,3 +128,55 @@ The 52 project-authored SVG icons passed actual QtSvg rendering at 16/24/32 px w
 failures. Manifest SHA-256 is
 `b6a4fee0bc87bb159b20b9a6f921c07e08aed0a3904c49ea71c322124f373be9`.
 Preview and validator evidence: `../assets/icons/preview/`; design/mapping: `../assets/icons/ICONS.md`.
+
+## Online reservation and verifier lease increment
+
+The final source build passed, followed by 124 passing database-independent tests and no
+failures (49.907 seconds). Five PostgreSQL suites explicitly skipped in this run. A separately
+added verifier-lease PostgreSQL suite is reported independently below; it was not present in
+the shell glob for the full run. Node's aggregate skipped count does not count empty suites.
+
+Online reservations have reserve/commit/release/reconciliation, atomic unused refunds and
+policy rewards, collision guards, expiry cleanup and exact terminal replay. Only new reserve
+admission requires the explicit flag; recovery remains possible when admission is disabled.
+Actual controller/guards/parser loopback tests cover the 2 MiB commit envelope and sibling
+16 KiB boundaries; actual EconomyService tests cover purchase caps including both holding
+classes, legacy bypass prevention and uppercase UUID aliases. SQL-protocol service fakes
+verify rollback and the expired-refund-before-409 application path, not PostgreSQL isolation.
+
+Verifier leases have claim/renew/relinquish, persistent request replay, winning-token terminal
+fencing, bounded retries/quarantine and original match deadlines. Model tests cover a final
+fresh clock observation, account-lock waits crossing lease or match expiry, and old never-
+claimed terminal replay after enabling the flag. Real HTTP tests exercise the actual P2P
+service/controller/guards with an empty database provider. These do not establish distributed
+PostgreSQL lock behavior. Definitions and errors: [ONLINE_RESERVATIONS_V1.md](ONLINE_RESERVATIONS_V1.md)
+and [P2P_VERIFIER_LEASE_V1.md](P2P_VERIFIER_LEASE_V1.md).
+
+Schema source now expects version 7. Both admission/lease flags default off. No migration
+was applied, and no PostgreSQL or Docker service was started. Claude owns the corresponding
+native server changes; this backend test result alone does not establish the complete
+worker-to-business-to-database integration. No additional commit or push was performed by Codex.
+
+The verifier-lease agent separately executed its newly added PostgreSQL suite: explicit SKIP
+without TEST_DATABASE_URL (0 executed tests). Seven database cases are present in
+`test/p2p-lease-postgres.integration.test.ts`; the source includes concurrent claims, expiry,
+reassignment, quarantine, signed terminal replay and account-lock deadline crossing. This
+separate skipped run is agent-reported evidence, not an additional passing test count.
+
+## Database-free A/B loopback wire host
+
+`tests/codex/ab-smoke/host.cjs` runs compiled actual Nest controllers/business services/guards
+against two isolated, explicit in-memory SQL protocol models. Independent HTTP checks passed
+8 groups and 20 requests; log `../build-codex-core/ab-loopback-http-check.log`. The checked
+Linux host was closed, and a fresh Windows Node instance was started on loopback port 17832
+for Claude's native Qt HTTP tests. It exits automatically after 900 seconds. All state is
+synthetic, and the B transcript is deliberately not a legal completed replay. These results
+verify HTTP/service wiring, not PostgreSQL concurrency, persistence or positive replay legality.
+See `../tests/codex/ab-smoke/README.md` for bounded startup and scope.
+
+Claude ran `tests/codex/ab-smoke/check-native.cmd` against the fresh Windows host. Codex
+read the saved Qt 6.5.1 log and host HTTP requests: 4 QtTest totals passed, 0 failed,
+0 skipped, 2925 ms; `../build-codex-core/ab-loopback-native-tests.txt`. Both the A transaction
+flow and B token-fencing negative pipeline passed. The fixture was then deliberately stopped.
+This is C++ to actual Nest/service HTTP wiring with simulated storage, not PostgreSQL or a
+positive independently verified P2P win.

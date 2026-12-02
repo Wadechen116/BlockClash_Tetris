@@ -14,7 +14,7 @@ npm run build
 npm start
 ```
 
-PowerShell users set environment variables with `$env:DATABASE_URL = '...'` instead. `.env.example` documents configuration; the process reads actual environment variables and does not automatically load `.env` files. Defaults: `HOST=127.0.0.1`, `PORT=3000`, session lifetime 30 days. `PGSSL=require` enables server certificate verification; install the appropriate CA for your PostgreSQL service. Schema migrations use one advisory lock and one transaction per numbered SQL file. This unreleased source expects schema version 5 (economy, P2P reservations, native administration, inventory journal, catalog translations) and fails startup if the schema is missing or incompatible. The initial migrations remain development drafts because no project database has been deployed or tested here; freeze migration history before the first real installation.
+PowerShell users set environment variables with `$env:DATABASE_URL = '...'` instead. `.env.example` documents configuration; the process reads actual environment variables and does not automatically load `.env` files. Defaults: `HOST=127.0.0.1`, `PORT=3000`, session lifetime 30 days. `PGSSL=require` enables server certificate verification; install the appropriate CA for your PostgreSQL service. Schema migrations use one advisory lock and one transaction per numbered SQL file. This unreleased source expects schema version 7 (economy, P2P reservations, native administration, inventory journal, catalog translations, online reservations and verifier leases) and fails startup if the schema is missing or incompatible. The initial migrations remain development drafts because no project database has been deployed or tested here; freeze migration history before the first real installation.
 
 ## Native-client API
 
@@ -28,7 +28,7 @@ All request/response bodies are JSON. Money uses integer units; only the server 
 | GET | `/v1/catalog` | `{items:[{sku,name,kind,price,currency,stackable,description}],rules,walletPolicy}` |
 | POST | `/v1/purchases` | Bearer token; `{sku,qty,purchaseId}` → `{purchaseId,profile}` |
 | POST | `/v1/equip` | Bearer token; `{slot:"theme"|"skin",sku}` → `{profile}` |
-| GET | `/healthz` | `{status:"ok",database:"ready",schemaVersion:5}` or 503 |
+| GET | `/healthz` | `{status:"ok",database:"ready",schemaVersion:7}` or 503 |
 
 `profile` contains `{id,name,coins,gems,mmr,inventory:[{sku,qty}],equipped:{theme,skin}}`. Player names accept 1–24 visible Unicode code points, trim whitespace and normalize NFC. Guest sessions use cryptographic 256-bit tokens; only SHA-256 digests are stored. Expired or unknown tokens produce HTTP 401. Password/social login, refresh rotation and secure OS credential storage are later work.
 
@@ -106,3 +106,20 @@ Validation, Ed25519 interoperability and Nest HTTP contract tests run without Po
 - Establish tested backup/restore, telemetry/alerts, load targets and sustained load tests. Do not label the current API a production-ready commercial release solely because it compiles.
 
 Catalog text supports eight locales through the optional `localized` map. Base fields remain Traditional Chinese; native administration can edit partial translations atomically. See [LOCALIZATION.md](LOCALIZATION.md) for locale keys, deletion, fallback responsibilities and draft-seed status.
+
+## Reserved online games and leased P2P verification
+
+Schema 006 adds online match reservations; 007 adds verifier claims. Both source workflows
+require a coordinated native-worker upgrade. `ONLINE_RESERVATIONS_ENABLED=true` admits new
+`POST /internal/v1/matches/reserve` calls. Existing reservation commit/release/reconciliation
+remain accessible to authenticated workers if admission is disabled. `POST /internal/v1/matches/commit`
+accepts at most 2 MiB; other ordinary JSON routes remain 16 KiB. Legacy consume/settle cannot
+bypass reservations, and purchase limits include both online and P2P held inventory even
+with feature flags disabled. See [ONLINE_RESERVATIONS_V1.md](ONLINE_RESERVATIONS_V1.md).
+
+`P2P_VERIFIER_LEASES_ENABLED=true` enables claim/renew/relinquish. Lease-mode verdicts require
+a matching active claim; previously claimed jobs stay fenced even if the flag is disabled.
+The old GET queue grants no ownership. Use a 3 MiB response receive cap only for claimed
+transcripts. See [P2P_VERIFIER_LEASE_V1.md](P2P_VERIFIER_LEASE_V1.md) for retry, lease and
+original-deadline rules. Both flags default off; do not infer integration readiness from
+source presence or provider-double tests. PostgreSQL configuration remains deferred.

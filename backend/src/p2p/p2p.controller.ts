@@ -22,6 +22,14 @@ export class P2pInternalController {
   register(@Body() input: unknown) { return this.service.register(input); }
   @Get('verifications')
   pending() { return this.service.pendingVerifications(); }
+  @Post('verifications/claim') @HttpCode(200)
+  claim(@Body() input: unknown) { return this.service.claimVerification(input); }
+  @Post('verifications/renew') @HttpCode(200)
+  renew(@Body() input: unknown) { return this.service.renewVerification(input); }
+  @Post('verifications/relinquish') @HttpCode(200)
+  relinquish(@Body() input: unknown) { return this.service.relinquishVerification(input); }
+  @Get('verifications/stats')
+  stats() { return this.service.verificationLeaseStats(); }
   @Post('verified') @HttpCode(200)
   verified(@Body() input: unknown) { return this.service.verified(input); }
   @Post('reject') @HttpCode(200)

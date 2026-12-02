@@ -393,14 +393,15 @@ bool positiveSafeInt(const QJsonValue& v, qint64 lo) {
     return d >= static_cast<double>(lo) && d <= 9007199254740991.0 && d == static_cast<double>(static_cast<qint64>(d));
 }
 bool transientResult(const NestResult& r) {
-    return r.httpStatus == 0 || r.httpStatus >= 500 || r.httpStatus == 429 || r.httpStatus == 408 || r.httpStatus == 413 ||
+    return r.httpStatus == 0 || r.httpStatus >= 500 || r.httpStatus == 429 || r.httpStatus == 408 ||
            r.upstreamCode == QLatin1String("response_too_large") || r.upstreamCode == QLatin1String("bad_response");
 }
 }  // namespace
 
 qint64 P2pVerifier::backoffMs(int n, const NestResult& r) const {
     qint64 ms = static_cast<qint64>(lease_.backoffUnitMs) * std::min<qint64>(60, qint64(1) << std::min(std::max(n - 1, 0), 6));
-    if (r.retryAfterSec > 0) ms = std::max<qint64>(ms, std::min(r.retryAfterSec, 60) * 1000LL);
+    // Never earlier than Retry-After (Codex msg 079): no upper clamp on the server's hint.
+    if (r.retryAfterSec > 0) ms = std::max<qint64>(ms, qint64(r.retryAfterSec) * 1000LL);
     return ms;
 }
 

@@ -87,9 +87,23 @@ the user died) is logged `item_debited_not_applied` — the ordinary online cont
 debit without refund, as `backend/README.md` states.
 
 ### Online reservations — `backend/ONLINE_RESERVATIONS_V1.md` (worker side implemented, gated OFF)
-Authoritative contract: `backend/ONLINE_RESERVATIONS_V1.md` (Codex; incl. clarifications 067–075).
-**The backend routes are not implemented yet**; the worker is tested only against
-`MockNestClient`'s strict state machine (`tests/server/tst_reservations.cpp`) — see ISSUES I-33.
+Authoritative contract: `backend/ONLINE_RESERVATIONS_V1.md` **final**, sha256
+`c264ddebe03a8cb6…` (Codex; clarifications 067–075, answers msg 079). Backend source:
+`backend/src/online/**` (not deployed; PostgreSQL unverified). `MockNestClient` codes and check
+order follow that source (`tests/server/tst_reservations.cpp`); live HTTP check: opt-in
+`tst_nest_live_ab` (below). See ISSUES I-33.
+- Backend codes the worker relies on (source, not doc guesses): unknown participant on reserve →
+  404 `player_not_found` (online.service.ts `accounts()`); unsupported `rulesVersion` or SKU
+  without a rule → 409 `item_unavailable` (contracts.ts `reserveInput`); body over the route
+  limit → 413 `request_too_large` (http.ts `Errors`); admission off → 503 `reservations_disabled`
+  (definitive: no retry, no release, no legacy fallback); contention → 503 `transaction_busy` +
+  `Retry-After: 1`. UUIDs are accepted case-insensitively and canonicalized to lowercase.
+  Commit order: shape → 404 → settled replay/`idempotency_conflict` → `reservation_expired` /
+  `reservation_closed` → deadline → semantic checks (so a terminal match never answers 400).
+- Retry-After is never shortened (Codex msg 079): commit/release stay durably pending until the
+  hint passes; a reserve hint longer than `reserveRetryBudgetMs` (5 s) fails the start
+  (`release start_failed`). Any 5xx other than `transaction_busy` on commit is an unknown outcome
+  → GET reconcile before resending the same bytes.
 - Gate: `item-reservations` (`BC_ITEM_RESERVATIONS`, default **off** → the legacy consume/settle
   path above is unchanged). Startup fails when on and `match-max-seconds > 900`, when
   `match-max-seconds + 600 >= 1800`, or without `spool-dir`. The flag gates only NEW matches: when
@@ -182,7 +196,32 @@ lease lost (renew 409/404/400 or no renewal before the conservative local deadli
 `relinquish(unsupported_worker | transient_failure)`, never a reject; retries back off
 `min(60, 2^(n-1))` s honoring Retry-After; shutdown relinquishes (`shutdown`).
 `leases_disabled` (503) is fail-closed (no tokenless fallback). `GET .../verifications/stats` feeds
-the `blockclash_p2p_quarantined` gauge. Backend routes not implemented yet (I-34).
+the `blockclash_p2p_quarantined` gauge. Final contract sha256 `735e30efb965a622…`; backend
+source `backend/src/p2p/verifier-leases.ts`, `lease-contracts.ts` (not deployed, PG unverified;
+I-34). Verified codes: tokenless verdict on a previously leased terminal match → 409
+`claim_required` (verifier-leases.ts `assertFinalization`); exactly one of workerId/claimToken →
+409 `claim_required`; wrong worker or token on a terminal match → 409 `claim_expired`; first
+verdict at the match deadline → expiry/refund committed, 409 `claim_expired`; recorded relinquish
+replayed by another worker → 409 `claim_expired` (before the reason check); `verification_busy`
+503 has no Retry-After. 413 is permanent for the verifier (not retried).
+
+### Live A/B loopback test (opt-in)
+`tests/server/tst_nest_live_ab.cpp` drives the real `HttpNestClient` + `ReservationManager` against
+a running Nest (Codex `tests/codex/ab-smoke/start.cmd`: real controllers/services/guards/parsers,
+in-memory SQL model). Skipped unless `BC_AB_NEST_URL` is set:
+```
+set BC_AB_NEST_URL=http://127.0.0.1:17832
+set BC_AB_NEST_KEY=<worker key printed by the smoke host>
+set BC_AB_ITEM_SKU=item_slow        (optional: player A must hold >= 2)
+set BC_AB_PLAYERS=<uuidA>,<uuidB>   (optional: default creates guests)
+set BC_AB_P2P=1                     (optional: B negative pipeline, leases flag on)
+ctest --test-dir build-claude-server-win -R tst_nest_live_ab --output-on-failure
+```
+A: reserve → fsynced use event → commit → exact replay / changed commit 409 → reserve replay →
+GET settled; release → replay / reason conflict / commit `reservation_closed`; 404/413 codes.
+B: claim replay / requestId conflict / worker_busy / renew / stale token / tokenless
+`claim_required` / token-bound reject + replay / stats without token. It is wire evidence only:
+not PostgreSQL semantics and not a positive P2P replay end-to-end.
 
 ### finalStateHash definition (proposal — to be agreed with Codex and the client)
 ```

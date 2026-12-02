@@ -54,7 +54,8 @@ export class EconomyService {
       const owned = (await sql.query('SELECT qty FROM inventory WHERE player_id=$1 AND sku=$2', [playerId, request.sku])).rows[0]?.qty ?? 0;
       // Reservations remove units from available inventory temporarily. Include them in the
       // capacity check so refunding a pending match cannot overflow the inventory constraint.
-      const reserved = Number((await sql.query('SELECT COALESCE(sum(uses),0) AS qty FROM p2p_reservations WHERE player_id=$1 AND sku=$2 AND finalized_at IS NULL', [playerId, request.sku])).rows[0]?.qty ?? 0);
+      const reserved = Number((await sql.query('SELECT COALESCE(sum(uses),0) AS qty FROM p2p_reservations WHERE player_id=$1 AND sku=$2 AND finalized_at IS NULL', [playerId, request.sku])).rows[0]?.qty ?? 0)
+        + Number((await sql.query('SELECT COALESCE(sum(uses),0) AS qty FROM online_reservations WHERE player_id=$1 AND sku=$2 AND finalized_at IS NULL', [playerId, request.sku])).rows[0]?.qty ?? 0);
       if (!item.stackable && owned > 0) throw new ApiError('already_owned', 'This item is already owned.', 409);
       if (owned + reserved + request.qty > 1000000) throw new ApiError('inventory_limit', 'Inventory limit reached.', 409);
       if (item.currency !== 'coins' && item.currency !== 'gems') throw new ApiError('invalid_catalog', 'Item is unavailable.', 503);
@@ -91,6 +92,15 @@ export class EconomyService {
     const binding = { matchId: identifier(context?.matchId, 'match ID', 8, 128),
       targetId: uuid(context?.targetId), rulesVersion: identifier(context?.rulesVersion, 'rules version', 1, 64) };
     return this.database.transaction(async (sql) => {
+      // Serialize before account locking with online reservation/expiry/finalization.
+      // The cast preserves compatibility with legacy non-UUID match identifiers.
+      await sql.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`match:${binding.matchId.toLowerCase()}`]);
+      if ((await sql.query('SELECT match_id FROM online_matches WHERE match_id::text=$1', [binding.matchId.toLowerCase()])).rowCount) {
+        throw new ApiError('reservation_required', 'Reserved matches require the reservation settlement workflow.', 409);
+      }
+      if ((await sql.query('SELECT match_id FROM p2p_matches WHERE match_id=$1', [binding.matchId])).rowCount) {
+        throw new ApiError('p2p_verification_required', 'P2P matches require the verified settlement workflow.', 409);
+      }
       await this.lockPlayer(sql, playerId);
       const prior = (await sql.query('SELECT sku,context,response FROM item_consumptions WHERE player_id=$1 AND use_id=$2', [playerId, useId])).rows[0];
       if (prior) {
@@ -113,7 +123,10 @@ export class EconomyService {
     identifier(matchId, 'match ID', 8, 128);
     const canonical = resultsInput(results).sort((a, b) => a.playerId.localeCompare(b.playerId));
     return this.database.transaction(async (sql) => {
-      await sql.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`match:${matchId}`]);
+      await sql.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`match:${matchId.toLowerCase()}`]);
+      if ((await sql.query('SELECT match_id FROM online_matches WHERE match_id::text=$1', [matchId.toLowerCase()])).rowCount) {
+        throw new ApiError('reservation_required', 'Reserved matches require the reservation settlement workflow.', 409);
+      }
       if ((await sql.query('SELECT match_id FROM p2p_matches WHERE match_id=$1', [matchId])).rowCount) {
         throw new ApiError('p2p_verification_required', 'P2P matches require the verified settlement workflow.', 409);
       }

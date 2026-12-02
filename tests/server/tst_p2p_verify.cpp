@@ -405,6 +405,21 @@ private slots:
         nest.p2pVerified(stranger, [&](const NestResult& x) { r = x; done = true; });
         QTRY_VERIFY(done);
         QCOMPARE(r.upstreamCode, QStringLiteral("claim_expired"));
+        // owner exists but another worker id with the winning token -> claim_expired (terminal_worker_id check)
+        QJsonObject otherWorker = ver;
+        otherWorker[QStringLiteral("workerId")] = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        done = false;
+        nest.p2pVerified(otherWorker, [&](const NestResult& x) { r = x; done = true; });
+        QTRY_VERIFY(done);
+        QCOMPARE(r.upstreamCode, QStringLiteral("claim_expired"));
+        // only one ownership field -> 409 claim_required (lease-contracts.ts leaseOwner)
+        QJsonObject partial = ver;
+        partial.remove(QStringLiteral("claimToken"));
+        done = false;
+        nest.p2pVerified(partial, [&](const NestResult& x) { r = x; done = true; });
+        QTRY_VERIFY(done);
+        QCOMPARE(r.httpStatus, 409);
+        QCOMPARE(r.upstreamCode, QStringLiteral("claim_required"));
         // reject is bound to the token too; tokenless reject in lease mode -> claim_required
         MockNestClient nest2;   // same transcript claiming the wrong winner -> token-bound reject
         nest2.p2pLeaseMode = true;
@@ -422,6 +437,42 @@ private slots:
         QCOMPARE(r.upstreamCode, QStringLiteral("claim_required"));   // previously leased: tokenless replay never allowed
         QCOMPARE(m.p2pVerified, quint64(1));
         QCOMPARE(m.p2pRejected, quint64(1));
+    }
+
+    // Mock alignment with backend verifier-leases.ts / p2p.service.ts fencedMatch (Codex msg 079)
+    void leaseMockBackendAlignment() {
+        MockNestClient nest;
+        nest.p2pLeaseMode = true;
+        nest.addP2pLeaseEntry(leaseEntry(kGuest));
+        auto run = [&](const std::function<void(NestCallback)>& f) {
+            NestResult out; bool done = false;
+            f([&](const NestResult& x) { out = x; done = true; });
+            (void)QTest::qWaitFor([&] { return done; }, 5000);
+            return out;
+        };
+        const QString w = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        NestResult r = run([&](NestCallback cb) { nest.p2pClaim({{QStringLiteral("workerId"), w}, {QStringLiteral("requestId"), QUuid::createUuid().toString(QUuid::WithoutBraces)}}, cb); });
+        QVERIFY(r.ok);
+        const QString token = r.body.value(QStringLiteral("matches")).toArray().at(0).toObject().value(QStringLiteral("claimToken")).toString();
+        const QJsonObject rel{{QStringLiteral("matchId"), kMatch}, {QStringLiteral("workerId"), w}, {QStringLiteral("claimToken"), token},
+                              {QStringLiteral("reason"), QStringLiteral("transient_failure")}};
+        QVERIFY(run([&](NestCallback cb) { nest.p2pRelinquish(rel, cb); }).ok);
+        QJsonObject relOther = rel;   // recorded relinquish replayed by another worker -> claim_expired
+        relOther[QStringLiteral("workerId")] = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        QCOMPARE(run([&](NestCallback cb) { nest.p2pRelinquish(relOther, cb); }).upstreamCode, QStringLiteral("claim_expired"));
+        QJsonObject relReason = rel;
+        relReason[QStringLiteral("reason")] = QStringLiteral("shutdown");
+        QCOMPARE(run([&](NestCallback cb) { nest.p2pRelinquish(relReason, cb); }).upstreamCode, QStringLiteral("idempotency_conflict"));
+        // first verdict at the match deadline: expiry wins (state expired), 409 claim_expired
+        nest.clockOffsetSec = 2;
+        r = run([&](NestCallback cb) { nest.p2pClaim({{QStringLiteral("workerId"), w}, {QStringLiteral("requestId"), QUuid::createUuid().toString(QUuid::WithoutBraces)}}, cb); });
+        QVERIFY(r.ok);
+        const QJsonObject e = r.body.value(QStringLiteral("matches")).toArray().at(0).toObject();
+        nest.clockOffsetSec = e.value(QStringLiteral("expiresAt")).toInteger() - QDateTime::currentSecsSinceEpoch();
+        const QJsonObject rej{{QStringLiteral("matchId"), kMatch}, {QStringLiteral("reason"), QStringLiteral("invalid_log")},
+                              {QStringLiteral("workerId"), w}, {QStringLiteral("claimToken"), e.value(QStringLiteral("claimToken")).toString()}};
+        QCOMPARE(run([&](NestCallback cb) { nest.p2pRejectClaimed(rej, cb); }).upstreamCode, QStringLiteral("claim_expired"));
+        QCOMPARE(nest.p2pLeases[0].state, QStringLiteral("expired"));
     }
 
     void leaseDeploymentReplayException() {
@@ -594,6 +645,12 @@ private slots:
         QCOMPARE(l.state, QStringLiteral("claimed"));
         done = false;
         nest.p2pRelinquish({{QStringLiteral("matchId"), kMatch}, {QStringLiteral("workerId"), w2}, {QStringLiteral("claimToken"), oldToken},
+                            {QStringLiteral("reason"), QStringLiteral("shutdown")}}, [&](const NestResult& x) { r = x; done = true; });
+        QTRY_VERIFY(done);
+        // backend verifier-leases.ts relinquish(): recorded token of another worker -> claim_expired (checked before reason)
+        QCOMPARE(r.upstreamCode, QStringLiteral("claim_expired"));
+        done = false;
+        nest.p2pRelinquish({{QStringLiteral("matchId"), kMatch}, {QStringLiteral("workerId"), w1}, {QStringLiteral("claimToken"), oldToken},
                             {QStringLiteral("reason"), QStringLiteral("shutdown")}}, [&](const NestResult& x) { r = x; done = true; });
         QTRY_VERIFY(done);
         QCOMPARE(r.upstreamCode, QStringLiteral("idempotency_conflict"));

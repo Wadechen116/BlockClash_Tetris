@@ -49,7 +49,8 @@ export function configureHttp(app: NestExpressApplication): void {
   const presenceParser = json({ limit: '1mb', inflate: false });
   const localizedCatalogParser = json({ limit: '256kb', inflate: false });
   app.use((request: Request, response: Response, next: () => void) => {
-    if (request.method === 'POST' && request.path === '/v1/p2p/settle') transcriptParser(request, response, next);
+    if (request.method === 'POST' && (request.path === '/v1/p2p/settle'
+      || request.path === '/internal/v1/matches/commit')) transcriptParser(request, response, next);
     else if (request.method === 'POST' && request.path === '/internal/v1/presence/heartbeat') presenceParser(request, response, next);
     else if ((request.method === 'POST' && request.path === '/admin/v1/catalog')
       || (request.method === 'PATCH' && /^\/admin\/v1\/catalog\/[^/]+$/.test(request.path))) localizedCatalogParser(request, response, next);

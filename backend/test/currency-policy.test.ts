@@ -74,6 +74,12 @@ class WalletDatabase {
       account.coins += Number(values[1]); rows = [{ coins: account.coins }];
     } else if (sql.startsWith('INSERT INTO purchases')) {
       this.orders.set(`${id}:${values[1]}`, { sku: String(values[2]), qty: Number(values[3]), response: JSON.parse(String(values[7])) });
+    } else if (sql.startsWith('SELECT j.*')) {
+      // Existing currency-policy fixtures do not participate in leased verification.
+      rows = [];
+    } else if (sql.startsWith('SELECT match_id FROM online_matches WHERE')) {
+      // This currency-policy fixture has no reserved online matches.
+      rows = [];
     } else if (sql.startsWith('SELECT match_id FROM p2p_matches WHERE')) {
       if (this.p2pMatch?.match_id === id) rows = [{ match_id: id }];
     } else if (sql.startsWith('SELECT request,response FROM match_settlements')) {

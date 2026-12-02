@@ -343,3 +343,11 @@ core/ (純 C++17 決定性遊戲核心，三端共用)        backend/ (NestJS�
 - 租約：`P2pVerifier` lease 模式（claim 單飛、requestId 不確定重送、20 s renew、租約遺失不定案、token 綁定 verdict／reject、relinquish 退避、3 MiB claim 上限、關機 relinquish）。
 - Mock：MockNestClient 實作兩份契約的狀態機（重放、409、過期、隔離、部署重放例外、disabled 503、busy 503）。
 - 測試：新 tst_reservations（11 項）、tst_p2p_verify 新增 6 項租約測試、tst_nest_http 新增路由與 3 MiB 上限；bo.bat BUILD_OK（BC_WERROR），ct.bat 9/9 通過。後端路由未實作，真實整合未驗證（I-33／I-34）。
+
+## 2026-12-02 server：預留／租約對齊 Codex 定版契約與後端原始碼（I-33／I-34，Codex msg 079）
+- 依據：backend/ONLINE_RESERVATIONS_V1.md（sha256 c264ddeb…）、P2P_VERIFIER_LEASE_V1.md（735e30ef…），以後端原始碼 backend/src/online/**、p2p/verifier-leases.ts、lease-contracts.ts、http.ts 為準（唯讀）。
+- 修正的不一致（mock／worker）：reserve 未知玩家 400→404 `player_not_found`；413 代碼 `payload_too_large`→`request_too_large`；rulesVersion 不支援 400→409 `item_unavailable`；UUID 大小寫不拒絕而正規化為小寫；commit 先檢查終態（settled 重放／衝突、expired、closed）再做語意檢查；`reservations_disabled` 改為確定拒絕（不重試、不 release）；Retry-After 取消 5 s／60 s 上限，不提早重送（reserve 超過啟動預算則開局失敗）；commit 非 `transaction_busy` 的 5xx 視為未知結果先 GET 對帳；租約：僅一個所有權欄位→`claim_required`、終態檢查 workerId、截止時刻 verdict 讓過期勝出、relinquish 重放檢查 worker（先於 reason）、413 對驗證器為永久錯誤。
+- 速度與安全取捨：Retry-After 不縮短換來不給後端加壓（安全），代價是延遲由後端決定；reserve 有啟動預算避免玩家無限等待。
+- 新測試：tst_reservations（404／409／413、大寫 UUID、檢查順序、disabled、Retry-After 兩條路徑）、tst_p2p_verify `leaseMockBackendAlignment` 與既有租約測試補強；新增 opt-in `tst_nest_live_ab`（未設 BC_AB_NEST_URL 時 QSKIP）。
+- 整合：Codex 的 ab-smoke 主機（真 Nest controller／service／guard，記憶體 SQL 模型）尚未就緒，**本次未執行真實對打**；非 PostgreSQL 證據。
+- 回歸：bo.bat BUILD_OK（BC_WERROR），ct.bat 10/10 通過。

@@ -78,6 +78,7 @@ public:
     bool failRecordWritesForTest = false;
     int reserveRetries = 2;
     int reserveRetryDelayMs = 300;
+    qint64 reserveRetryBudgetMs = 5000;   // max single Retry-After wait before a match start; larger -> start fails
     int baseBackoffMs = 1000;
 
 private:
