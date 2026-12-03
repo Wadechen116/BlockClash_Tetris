@@ -35,6 +35,10 @@ A real replay verifier should reject an invalid synthetic transcript; never repo
 negative pipeline check as a verified winning game. A separately exported valid signed replay
 artifact is required before testing positive replay finalization.
 
+The reproducible positive V3 replay and optional real registration/ticket/submission
+path are now in [p2p-positive](../p2p-positive/README.md). They use separate, short-lived
+hosts. The default fixture described here keeps its original negative transcript.
+
 Authenticated `GET /fixture/state` exposes detached synthetic state for test assertions and
 excludes claim tokens. There are no seed/reset routes or real purchase/account endpoints.
 Restarting the host discards all simulated state. The checks intentionally mutate only this

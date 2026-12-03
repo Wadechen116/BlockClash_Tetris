@@ -84,8 +84,21 @@ QJsonObject input(const QString& matchId, qint64 frame, quint16 keys) {
     auto o = msg(T::Input); o.insert("matchId", matchId); o.insert("frame", double(frame)); o.insert("keys", int(keys)); return o;
 }
 QJsonObject forfeit(const QString& matchId) { auto o = msg(T::Forfeit); o.insert("matchId", matchId); return o; }
-QJsonObject p2pOffer(const QString& code) { auto o = msg(T::P2pOffer); if (!code.isEmpty()) o.insert("code", code); return o; }
-QJsonObject p2pJoin(const QString& code) { auto o = msg(T::P2pJoin); o.insert("code", code); return o; }
+QJsonObject p2pOffer(const QString& code, const QString& spk) {
+    auto o = msg(T::P2pOffer); if (!code.isEmpty()) o.insert("code", code); if (!spk.isEmpty()) o.insert("sessionPubKey", spk); return o;
+}
+QJsonObject p2pJoin(const QString& code, const QString& spk) {
+    auto o = msg(T::P2pJoin); o.insert("code", code); if (!spk.isEmpty()) o.insert("sessionPubKey", spk); return o;
+}
+bool isSessionPubKey(const QString& s) {
+    if (s.size() != 43) return false;
+    for (QChar c : s)
+        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_')) return false;
+    const auto r = QByteArray::fromBase64Encoding(s.toLatin1(), QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals |
+                                                                 QByteArray::AbortOnBase64DecodingErrors);
+    return r && r.decoded.size() == 32 &&
+           r.decoded.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals) == s.toLatin1();
+}
 
 QJsonObject error(const QString& code, const QString& m, const QString& rid) {
     auto o = msg(T::Error); o.insert("code", code); o.insert("msg", m); return withRid(o, rid);
@@ -168,7 +181,11 @@ QJsonObject matchSettled(const MatchSettled& st) {
 }
 QJsonObject p2pRoom(const QString& code) { auto o = msg(T::P2pRoom); o.insert("code", code); return o; }
 QJsonObject p2pPeer(const P2pPeer& p) {
-    auto o = msg(T::P2pPeer); o.insert("addr", p.addr); o.insert("port", int(p.port)); o.insert("seed", u64ToJson(p.seed)); o.insert("host", p.host); return o;
+    auto o = msg(T::P2pPeer); o.insert("addr", p.addr); o.insert("port", int(p.port)); o.insert("seed", u64ToJson(p.seed)); o.insert("host", p.host);
+    if (!p.peerId.isEmpty()) o.insert("peerId", p.peerId);
+    if (!p.peerName.isEmpty()) o.insert("peerName", p.peerName);
+    if (!p.matchId.isEmpty()) { o.insert("matchId", p.matchId); o.insert("p2pCode", p.p2pCode); o.insert("expiresAt", double(p.expiresAt)); }
+    return o;
 }
 QJsonObject p2pHello(const QString& name, int version) { auto o = msg(T::P2pHello); o.insert("version", version); o.insert("name", name.left(kMaxName)); return o; }
 QJsonObject p2pHelloHost(const QString& name, quint64 seed, int das, int arr) {
@@ -443,6 +460,18 @@ std::optional<P2pPeer> parseP2pPeer(const QJsonObject& m) {
     p.port = quint16(port);
     if (!m.value(QLatin1String("peerId")).isUndefined() && !str(m, "peerId", p.peerId, kMaxId)) return std::nullopt;
     if (!m.value(QLatin1String("peerName")).isUndefined() && !str(m, "peerName", p.peerName, kMaxName)) return std::nullopt;
+    // registration fields: all three or none (matchId per backend identifier(8..128), code [A-Z0-9]{6,16})
+    const bool hasM = !m.value(QLatin1String("matchId")).isUndefined(), hasC = !m.value(QLatin1String("p2pCode")).isUndefined(),
+               hasE = !m.value(QLatin1String("expiresAt")).isUndefined();
+    if (hasM || hasC || hasE) {
+        if (!(hasM && hasC && hasE) || !str(m, "matchId", p.matchId, 128, false) || !str(m, "p2pCode", p.p2pCode, 16, false) ||
+            !getInt(m, "expiresAt", p.expiresAt) || p.expiresAt <= 0 || p.matchId.size() < 8 || p.p2pCode.size() < 6)
+            return std::nullopt;
+        for (QChar c : p.matchId)
+            if (!(c.isLetterOrNumber() && c.unicode() < 128) && c != '_' && c != '.' && c != ':' && c != '-') return std::nullopt;
+        for (QChar c : p.p2pCode)
+            if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) return std::nullopt;
+    }
     return p;
 }
 std::optional<P2pHelloMsg> parseP2pHello(const QJsonObject& m) {

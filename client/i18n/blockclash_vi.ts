@@ -623,6 +623,42 @@
         <source>結算完成：本場獲得 +%1 遊戲幣</source>
         <translation>Đã quyết toán: nhận +%1 xu</translation>
     </message>
+    <message>
+        <source>連線後端失敗，可重試（不會重複扣道具）</source>
+        <translation>Không kết nối được máy chủ dữ liệu, có thể thử lại (không trừ vật phẩm hai lần)</translation>
+    </message>
+    <message>
+        <source>道具數量不足，請調整配置</source>
+        <translation>Không đủ vật phẩm, hãy điều chỉnh trang bị</translation>
+    </message>
+    <message>
+        <source>對局登記已逾時，請重新配對</source>
+        <translation>Đăng ký trận đã hết hạn, hãy ghép cặp lại</translation>
+    </message>
+    <message>
+        <source>工作階段金鑰不符，請重新配對</source>
+        <translation>Khóa phiên không khớp, hãy ghép cặp lại</translation>
+    </message>
+    <message>
+        <source>本場票證已申請過，請重新配對</source>
+        <translation>Trận này đã cấp vé rồi, hãy ghép cặp lại</translation>
+    </message>
+    <message>
+        <source>道具不支援，請更新 App</source>
+        <translation>Vật phẩm không được hỗ trợ, hãy cập nhật ứng dụng</translation>
+    </message>
+    <message>
+        <source>票證驗證失敗，請更新 App</source>
+        <translation>Xác minh vé thất bại, hãy cập nhật ứng dụng</translation>
+    </message>
+    <message>
+        <source>伺服器未登記此對局，道具停用</source>
+        <translation>Máy chủ chưa đăng ký trận này, vật phẩm bị tắt</translation>
+    </message>
+    <message>
+        <source>後端拒絕票證申請</source>
+        <translation>Máy chủ dữ liệu từ chối yêu cầu vé</translation>
+    </message>
 </context>
 <context>
     <name>NetClient</name>
@@ -730,6 +766,10 @@
         <source>新帳號贈送 %1 %2・完成線上對戰：勝 %3、其他 %4（目前暫定規則）</source>
         <translation>Tài khoản mới nhận %1 %2 · Trận trực tuyến: thắng %3, còn lại %4 (quy tắc tạm thời)</translation>
     </message>
+    <message>
+        <source>P2P 工作階段金鑰無效</source>
+        <translation>Khóa phiên P2P không hợp lệ</translation>
+    </message>
 </context>
 <context>
     <name>P2PScreen</name>
@@ -812,6 +852,74 @@
     <message>
         <source>P2P 道具對戰使用標準 DAS/ARR，你的自訂設定僅用於其他模式</source>
         <translation>Trận P2P có vật phẩm dùng DAS/ARR tiêu chuẩn; cài đặt riêng của bạn chỉ áp dụng cho các chế độ khác</translation>
+    </message>
+    <message>
+        <source>加速對手</source>
+        <translation>Tăng tốc đối thủ</translation>
+    </message>
+    <message>
+        <source>減速自己</source>
+        <translation>Làm chậm bản thân</translation>
+    </message>
+    <message>
+        <source>遮蔽預覽</source>
+        <translation>Che xem trước</translation>
+    </message>
+    <message>
+        <source>選擇本場道具</source>
+        <translation>Chọn vật phẩm cho trận này</translation>
+    </message>
+    <message>
+        <source>申請道具票證中…</source>
+        <translation>Đang yêu cầu vé vật phẩm…</translation>
+    </message>
+    <message>
+        <source>已取得票證，連線對手中…</source>
+        <translation>Đã nhận vé, đang kết nối đối thủ…</translation>
+    </message>
+    <message>
+        <source>無法開始道具對戰</source>
+        <translation>Không thể bắt đầu trận có vật phẩm</translation>
+    </message>
+    <message>
+        <source>剩餘 %1 秒</source>
+        <translation>Còn %1 giây</translation>
+    </message>
+    <message>
+        <source>擁有 %1</source>
+        <translation>Sở hữu %1</translation>
+    </message>
+    <message>
+        <source>減少</source>
+        <translation>Giảm</translation>
+    </message>
+    <message>
+        <source>增加</source>
+        <translation>Tăng</translation>
+    </message>
+    <message>
+        <source>未選道具：本場仍會申請空票證（雙方必須都有票證）</source>
+        <translation>Chưa chọn vật phẩm: vẫn yêu cầu vé trống (cả hai cần có vé)</translation>
+    </message>
+    <message>
+        <source>時間到會自動以目前選擇申請票證</source>
+        <translation>Hết giờ sẽ tự động gửi lựa chọn hiện tại</translation>
+    </message>
+    <message>
+        <source>確認道具</source>
+        <translation>Xác nhận vật phẩm</translation>
+    </message>
+    <message>
+        <source>清空道具</source>
+        <translation>Bỏ chọn vật phẩm</translation>
+    </message>
+    <message>
+        <source>重試</source>
+        <translation>Thử lại</translation>
+    </message>
+    <message>
+        <source>放棄配對</source>
+        <translation>Hủy ghép cặp</translation>
     </message>
 </context>
 <context>
@@ -987,6 +1095,37 @@
     <message>
         <source>對手輸入超前過多</source>
         <translation>Thao tác đối thủ vượt quá xa</translation>
+    </message>
+    <message>
+        <source>等待對手準備（%1 秒）…</source>
+        <translation>Đang chờ đối thủ sẵn sàng (%1 giây)…</translation>
+    </message>
+    <message>
+        <source>對手沒有道具票證：雙方都必須更新到最新版 App</source>
+        <translation>Đối thủ không có vé vật phẩm: cả hai phải cập nhật ứng dụng mới nhất</translation>
+    </message>
+</context>
+<context>
+    <name>P2PTicketFlow</name>
+    <message>
+        <source>伺服器要求新版點對點協定，請更新 App 後再配對</source>
+        <translation>Máy chủ yêu cầu giao thức P2P mới, hãy cập nhật ứng dụng rồi ghép cặp lại</translation>
+    </message>
+    <message>
+        <source>工作階段金鑰無效，請更新 App 後再配對</source>
+        <translation>Khóa phiên không hợp lệ, hãy cập nhật ứng dụng rồi ghép cặp lại</translation>
+    </message>
+    <message>
+        <source>後端暫時無法登記對局，請稍後重新建立房間</source>
+        <translation>Máy chủ dữ liệu tạm thời không đăng ký được trận, hãy tạo phòng lại sau</translation>
+    </message>
+    <message>
+        <source>對手在登記期間離線，請重新配對</source>
+        <translation>Đối thủ ngoại tuyến khi đăng ký, hãy ghép cặp lại</translation>
+    </message>
+    <message>
+        <source>後端拒絕登記此對局，請重新建立房間</source>
+        <translation>Máy chủ dữ liệu từ chối đăng ký trận, hãy tạo phòng lại</translation>
     </message>
 </context>
 <context>
@@ -1191,7 +1330,7 @@
     </message>
     <message>
         <source>請按下「%1」的新按鍵（Esc 取消）</source>
-        <translation>Nhấn phím mới cho "%1" (Esc để hủy)</translation>
+        <translation>Nhấn phím mới cho &quot;%1&quot; (Esc để hủy)</translation>
     </message>
     <message>
         <source>返回</source>
@@ -1445,7 +1584,7 @@
         <translation>Cửa hàng</translation>
     </message>
     <message>
-        <source>%1 %2　寶石 %3</source>
+        <source>%1 %2&#x3000;寶石 %3</source>
         <translation>%1 %2 · Đá quý %3</translation>
     </message>
     <message>
@@ -1522,11 +1661,11 @@
     </message>
     <message>
         <source>以 %2 寶石購買「%1」？</source>
-        <translation>Mua "%1" với giá %2 đá quý?</translation>
+        <translation>Mua &quot;%1&quot; với giá %2 đá quý?</translation>
     </message>
     <message>
         <source>以 %2 %3購買「%1」？</source>
-        <translation>Mua "%1" với giá %2 %3?</translation>
+        <translation>Mua &quot;%1&quot; với giá %2 %3?</translation>
     </message>
     <message>
         <source>取消</source>

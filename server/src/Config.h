@@ -46,6 +46,12 @@ struct Config {
     // backend/P2P_VERIFIER_LEASE_V1.md: claim/renew/relinquish + token-bound verdicts. Default off
     // (legacy GET pending queue). Fails closed when the claim API is unavailable.
     bool p2pVerifyLease = false;
+    // backend/P2P_API.md "Registration": on p2p_join the edge registers the pair with the backend
+    // (POST /internal/v1/p2p/matches/register) before sending p2p_peer, so item tickets work.
+    // Default on: p2p_offer/p2p_join must then carry sessionPubKey. Off = legacy signaling only
+    // (no matchId/p2pCode in p2p_peer, tickets impossible); only allowed with --nest-mock
+    // (validate()): with a real backend a registration failure is reported, never downgraded.
+    bool p2pRegister = true;
     // gameplay
     QString garbageStrategy = QStringLiteral("rotate");  // rotate | target-attacker | random
     int reconnectGraceMs = 15000;

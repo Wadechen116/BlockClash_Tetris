@@ -110,7 +110,10 @@ struct MatchEndPlayer { QString playerId; int team = 0; bool forfeited = false; 
 struct MatchEnd { QString matchId; int winnerTeam = -1; bool aborted = false; qint64 frames = 0; QString settlement; QList<MatchEndPlayer> results; };
 struct MatchResult { QString playerId; qint64 coins = 0; int mmrDelta = 0; };
 struct MatchSettled { QString matchId; QList<MatchResult> results; bool rejected = false; };
-struct P2pPeer { QString addr; quint16 port = 0; quint64 seed = 0; bool host = false; QString peerId, peerName; };
+// matchId/p2pCode/expiresAt are present only when the server registered the match with the backend
+// (POST /internal/v1/p2p/matches/register); p2pCode is the code to send to POST /v1/p2p/tickets.
+struct P2pPeer { QString addr; quint16 port = 0; quint64 seed = 0; bool host = false; QString peerId, peerName;
+                 QString matchId, p2pCode; qint64 expiresAt = 0; };
 struct PartyMember { QString playerId, name; bool leader = false; };
 struct Party { QString code; QList<PartyMember> members; };
 
@@ -126,8 +129,12 @@ QJsonObject partyJoin(const QString& code);
 QJsonObject partyLeave();
 QJsonObject input(const QString& matchId, qint64 frame, quint16 keys);
 QJsonObject forfeit(const QString& matchId);
-QJsonObject p2pOffer(const QString& code = {});
-QJsonObject p2pJoin(const QString& code);
+// sessionPubKey: the P2P session's raw32 Ed25519 public key, canonical unpadded base64url (43 chars).
+// Required by servers that register P2P matches with the backend; omitted when empty.
+QJsonObject p2pOffer(const QString& code = {}, const QString& sessionPubKey = {});
+QJsonObject p2pJoin(const QString& code, const QString& sessionPubKey = {});
+// true iff s is canonical unpadded base64url of exactly 32 bytes (backend rawBase64url(...,32))
+bool isSessionPubKey(const QString& s);
 // ---- builders (server -> client; used by tests / mock servers) ----
 QJsonObject error(const QString& code, const QString& msg, const QString& rid = {});
 QJsonObject welcome(const QString& playerId, const QString& token, const Profile& p);

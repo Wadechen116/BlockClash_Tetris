@@ -623,6 +623,42 @@
         <source>結算上傳失敗：%1（未入帳）</source>
         <translation>结算上传失败：%1（未入账）</translation>
     </message>
+    <message>
+        <source>連線後端失敗，可重試（不會重複扣道具）</source>
+        <translation>连接后端失败，可重试（不会重复扣除道具）</translation>
+    </message>
+    <message>
+        <source>道具數量不足，請調整配置</source>
+        <translation>道具数量不足，请调整配置</translation>
+    </message>
+    <message>
+        <source>對局登記已逾時，請重新配對</source>
+        <translation>对局登记已超时，请重新配对</translation>
+    </message>
+    <message>
+        <source>工作階段金鑰不符，請重新配對</source>
+        <translation>会话密钥不符，请重新配对</translation>
+    </message>
+    <message>
+        <source>本場票證已申請過，請重新配對</source>
+        <translation>本场票证已申请过，请重新配对</translation>
+    </message>
+    <message>
+        <source>道具不支援，請更新 App</source>
+        <translation>道具不受支持，请更新 App</translation>
+    </message>
+    <message>
+        <source>票證驗證失敗，請更新 App</source>
+        <translation>票证验证失败，请更新 App</translation>
+    </message>
+    <message>
+        <source>伺服器未登記此對局，道具停用</source>
+        <translation>服务器未登记此对局，道具停用</translation>
+    </message>
+    <message>
+        <source>後端拒絕票證申請</source>
+        <translation>后端拒绝了票证申请</translation>
+    </message>
 </context>
 <context>
     <name>NetClient</name>
@@ -730,6 +766,10 @@
         <source>%1（隊長）</source>
         <translation>%1（队长）</translation>
     </message>
+    <message>
+        <source>P2P 工作階段金鑰無效</source>
+        <translation>P2P 会话密钥无效</translation>
+    </message>
 </context>
 <context>
     <name>P2PScreen</name>
@@ -812,6 +852,74 @@
     <message>
         <source>P2P 道具對戰使用標準 DAS/ARR，你的自訂設定僅用於其他模式</source>
         <translation>P2P 道具对战使用标准 DAS/ARR，你的自定义设置仅用于其他模式</translation>
+    </message>
+    <message>
+        <source>加速對手</source>
+        <translation>加速对手</translation>
+    </message>
+    <message>
+        <source>減速自己</source>
+        <translation>减速自己</translation>
+    </message>
+    <message>
+        <source>遮蔽預覽</source>
+        <translation>遮蔽预览</translation>
+    </message>
+    <message>
+        <source>選擇本場道具</source>
+        <translation>选择本场道具</translation>
+    </message>
+    <message>
+        <source>申請道具票證中…</source>
+        <translation>正在申请道具票证…</translation>
+    </message>
+    <message>
+        <source>已取得票證，連線對手中…</source>
+        <translation>已取得票证，正在连接对手…</translation>
+    </message>
+    <message>
+        <source>無法開始道具對戰</source>
+        <translation>无法开始道具对战</translation>
+    </message>
+    <message>
+        <source>剩餘 %1 秒</source>
+        <translation>剩余 %1 秒</translation>
+    </message>
+    <message>
+        <source>擁有 %1</source>
+        <translation>拥有 %1</translation>
+    </message>
+    <message>
+        <source>減少</source>
+        <translation>减少</translation>
+    </message>
+    <message>
+        <source>增加</source>
+        <translation>增加</translation>
+    </message>
+    <message>
+        <source>未選道具：本場仍會申請空票證（雙方必須都有票證）</source>
+        <translation>未选道具：本场仍会申请空票证（双方都必须有票证）</translation>
+    </message>
+    <message>
+        <source>時間到會自動以目前選擇申請票證</source>
+        <translation>时间到会自动以当前选择申请票证</translation>
+    </message>
+    <message>
+        <source>確認道具</source>
+        <translation>确认道具</translation>
+    </message>
+    <message>
+        <source>清空道具</source>
+        <translation>清空道具</translation>
+    </message>
+    <message>
+        <source>重試</source>
+        <translation>重试</translation>
+    </message>
+    <message>
+        <source>放棄配對</source>
+        <translation>放弃配对</translation>
     </message>
 </context>
 <context>
@@ -987,6 +1095,37 @@
     <message>
         <source>對戰結束</source>
         <translation>对战结束</translation>
+    </message>
+    <message>
+        <source>等待對手準備（%1 秒）…</source>
+        <translation>等待对手准备（%1 秒）…</translation>
+    </message>
+    <message>
+        <source>對手沒有道具票證：雙方都必須更新到最新版 App</source>
+        <translation>对手没有道具票证：双方都必须更新到最新版 App</translation>
+    </message>
+</context>
+<context>
+    <name>P2PTicketFlow</name>
+    <message>
+        <source>伺服器要求新版點對點協定，請更新 App 後再配對</source>
+        <translation>服务器要求新版点对点协议，请更新 App 后再配对</translation>
+    </message>
+    <message>
+        <source>工作階段金鑰無效，請更新 App 後再配對</source>
+        <translation>会话密钥无效，请更新 App 后再配对</translation>
+    </message>
+    <message>
+        <source>後端暫時無法登記對局，請稍後重新建立房間</source>
+        <translation>后端暂时无法登记对局，请稍后重新创建房间</translation>
+    </message>
+    <message>
+        <source>對手在登記期間離線，請重新配對</source>
+        <translation>对手在登记期间离线，请重新配对</translation>
+    </message>
+    <message>
+        <source>後端拒絕登記此對局，請重新建立房間</source>
+        <translation>后端拒绝登记此对局，请重新创建房间</translation>
     </message>
 </context>
 <context>
@@ -1417,8 +1556,8 @@
         <translation>商店</translation>
     </message>
     <message>
-        <source>%1 %2　寶石 %3</source>
-        <translation>%1 %2　宝石 %3</translation>
+        <source>%1 %2&#x3000;寶石 %3</source>
+        <translation>%1 %2&#x3000;宝石 %3</translation>
     </message>
     <message>
         <source>寶石 %1</source>

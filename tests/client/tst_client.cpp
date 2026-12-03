@@ -6,6 +6,10 @@
 #include "Feedback.h"
 #include "KeyInput.h"
 #include "NetClient.h"
+#include "NestClient.h"
+#include "P2PTicketFlow.h"
+#include <QTcpServer>
+#include "P2PSession.h"
 #include "CatalogText.h"
 #include <QJsonArray>
 #include "P2PSession.h"
@@ -18,6 +22,33 @@
 #include <QElapsedTimer>
 using namespace blockclash;
 namespace P = blockclash::proto;
+
+// Minimal HTTP/1.1 mock of the Nest ticket route: answers queued (status, body) and records request bodies.
+struct MockNest : QObject {
+    QTcpServer srv; QList<QPair<int, QByteArray>> replies; QList<QJsonObject> bodies; QHash<QTcpSocket*, QByteArray> buf;
+    std::function<QByteArray(const QJsonObject&)> okBody; int delayMs = 0;
+    MockNest() {
+        srv.listen(QHostAddress::LocalHost, 0);
+        QObject::connect(&srv, &QTcpServer::newConnection, this, [this] {
+            while (QTcpSocket* s = srv.nextPendingConnection()) QObject::connect(s, &QTcpSocket::readyRead, this, [this, s] {
+                QByteArray& b = buf[s]; b += s->readAll();
+                const int he = b.indexOf("\r\n\r\n"); if (he < 0) return;
+                const QByteArray head = b.left(he).toLower(); const int cl = head.indexOf("content-length:");
+                const int len = cl < 0 ? 0 : head.mid(cl + 15, head.indexOf("\r\n", cl) < 0 ? -1 : head.indexOf("\r\n", cl) - cl - 15).trimmed().toInt();
+                if (b.size() < he + 4 + len) return;
+                const QJsonObject req = QJsonDocument::fromJson(b.mid(he + 4, len)).object(); bodies << req; b.clear();
+                auto [st, body] = replies.isEmpty() ? QPair<int, QByteArray>{500, {}} : replies.takeFirst();
+                if (st == 200 && okBody) body = okBody(req);
+                auto send = [s, st = st, b2 = body] {
+                s->write("HTTP/1.1 " + QByteArray::number(st) + " X\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                         + QByteArray::number(b2.size()) + "\r\n\r\n" + b2);
+                s->disconnectFromHost(); };
+                if (delayMs > 0) QTimer::singleShot(delayMs, s, send); else send();
+            });
+        });
+    }
+    QString url() const { return QStringLiteral("http://127.0.0.1:%1").arg(srv.serverPort()); }
+};
 
 class TstClient : public QObject {
     Q_OBJECT
@@ -57,6 +88,24 @@ private slots:
         n.injectMessage(QStringLiteral("{\"t\":\"error\",\"code\":\"session_replaced\",\"msg\":\"x\"}"));
         QCOMPARE(rep.count(), 1);
         QCOMPARE(NetClient::kPingIntervalMs, 15000);
+    }
+    void netP2pRegistration() {
+        NetClient n;
+        QSignalSpy peer(&n, &NetClient::p2pPeer), reg(&n, &NetClient::p2pRegistrationChanged), err(&n, &NetClient::errorOccurred);
+        n.injectMessage(QStringLiteral(R"({"t":"p2p_peer","addr":"1.2.3.4","port":7000,"seed":"5","host":true,"peerId":"b","peerName":"B","matchId":"p2p-0123456789","p2pCode":"ABCDEFGH23456789","expiresAt":1800000000})"));
+        QCOMPARE(peer.count(), 1); QCOMPARE(reg.count(), 1);
+        QCOMPARE(n.p2pMatchId(), QStringLiteral("p2p-0123456789")); QCOMPARE(n.p2pCode(), QStringLiteral("ABCDEFGH23456789"));
+        QCOMPARE(n.p2pExpiresAt(), qint64(1800000000));
+        n.injectMessage(QStringLiteral(R"({"t":"p2p_peer","addr":"1.2.3.4","port":7000,"seed":"5","host":true,"matchId":"p2p-0123456789"})"));
+        QCOMPARE(peer.count(), 1);   // partial registration rejected
+        n.injectMessage(QStringLiteral(R"({"t":"p2p_peer","addr":"1.2.3.4","port":7000,"seed":"5","host":false})"));
+        QCOMPARE(peer.count(), 2); QVERIFY(n.p2pCode().isEmpty());   // legacy server: cleared, no stale code reused
+        n.p2pOffer({}, QStringLiteral("not-a-key"));
+        QCOMPARE(err.count(), 1); QCOMPARE(err.at(0).at(0).toString(), QStringLiteral("bad_session_key"));
+        // ticket request without a registration code never reaches the network
+        P2PSession s; NestClient nc; nc.setProperty("net", QVariant::fromValue(&n)); nc.setProperty("p2p", QVariant::fromValue(&s));
+        nc.setBaseUrl(QStringLiteral("https://example.invalid")); nc.requestTicket({});
+        QVERIFY(!nc.busy()); QVERIFY(nc.ticketState().contains(QStringLiteral("未登記")));
     }
     void netSettlementFlow() {
         NetClient n;
@@ -682,6 +731,143 @@ private slots:
         join.injectFrame(replay);
         QCOMPARE(join.state(), int(P2PSession::Error));
         hg.quit(); jg.quit();
+    }
+    // ---- registered P2P ticket flow (I-35): loadout -> ticket -> connect; error mapping ----
+    void p2pTicketFlowPure() {
+        const QVariantList inv{QVariantMap{{"sku", "item_haste"}, {"qty", 3}}, QVariantMap{{"sku", "item_slow"}, {"qty", 0}}, QVariantMap{{"sku", "theme_x"}, {"qty", 9}}};
+        const QVariantList lo = P2PTicketFlow::buildLoadout(inv, QVariantMap{{"item_haste", 7}, {"item_slow", 2}, {"item_obscure", 1}});
+        QCOMPARE(lo.size(), 3);   // ids 1..3 only, theme ignored
+        QCOMPARE(lo.at(0).toMap().value("uses").toInt(), 3);   // clipped to owned
+        QCOMPARE(lo.at(0).toMap().value("itemId").toInt(), 1);
+        QCOMPARE(lo.at(1).toMap().value("uses").toInt(), 0);
+        QCOMPARE(lo.at(2).toMap().value("uses").toInt(), 0);   // not owned
+        const QVariantList it = P2PTicketFlow::ticketItems(lo);
+        QCOMPARE(it.size(), 1); QCOMPARE(it.at(0).toMap().value("slot").toInt(), 0); QCOMPARE(it.at(0).toMap().value("sku").toString(), QStringLiteral("item_haste"));
+        QVERIFY(P2PTicketFlow::ticketItems(P2PTicketFlow::buildLoadout({}, {})).isEmpty());   // empty loadout -> items: []
+        for (const char* c : {"session_key_required", "bad_session_key", "p2p_unavailable"}) QVERIFY(!P2PTicketFlow::signalErrorText(c, "retryable").isEmpty());
+        QVERIFY(P2PTicketFlow::signalErrorText("p2p_unavailable", "retryable") != P2PTicketFlow::signalErrorText("p2p_unavailable", "rejected"));
+        QVERIFY(P2PTicketFlow::signalErrorText("session_key_required", {}).contains(QStringLiteral("更新")));
+        QVERIFY(P2PTicketFlow::signalErrorText("rate_limited", {}).isEmpty());
+        auto C = [](int http, bool tx, const char* body) { const auto f = NestClient::classifyTicketFailure(http, tx, body); return f.code + (f.retryable ? "+" : "-"); };
+        QCOMPARE(C(0, true, ""), QStringLiteral("retryable_network+"));
+        QCOMPARE(C(503, true, ""), QStringLiteral("retryable_network+"));
+        QCOMPARE(C(429, true, ""), QStringLiteral("retryable_network+"));
+        QCOMPARE(C(503, true, R"({"error":{"code":"transaction_busy"}})"), QStringLiteral("retryable_network+"));
+        QCOMPARE(C(409, true, R"({"error":{"code":"not_owned"}})"), QStringLiteral("insufficient_items-"));
+        QCOMPARE(C(409, true, R"({"error":{"code":"match_closed"}})"), QStringLiteral("expired-"));
+        QCOMPARE(C(404, true, R"({"error":{"code":"match_not_found"}})"), QStringLiteral("expired-"));
+        QCOMPARE(C(409, true, R"({"error":{"code":"session_key_mismatch"}})"), QStringLiteral("session_key_mismatch-"));
+        QCOMPARE(C(409, true, R"({"error":{"code":"ticket_exists"}})"), QStringLiteral("ticket_conflict-"));
+        QCOMPARE(C(409, true, R"({"error":{"code":"unsupported_item"}})"), QStringLiteral("unsupported_item-"));
+        QCOMPARE(C(400, true, "garbage"), QStringLiteral("rejected-"));
+        for (const char* c : {"retryable_network", "insufficient_items", "expired", "session_key_mismatch", "ticket_conflict", "unsupported_item", "ticket_invalid", "rejected"})
+            QVERIFY(!NestClient::ticketFailureText(c).isEmpty());
+    }
+    void p2pTicketFlowMockNest() {
+        QSettings().remove("p2p/lastLoadout");
+        quint16 lp; { QTcpServer t; QVERIFY(t.listen(QHostAddress::Any, 0)); lp = t.serverPort(); }
+        MockNest mock; NetClient n; P2PSession s; NestClient nc; P2PTicketFlow flow;
+        s.setTicketVerifier(bcp2p::TicketVerifier(testKeyring()));
+        nc.setProperty("net", QVariant::fromValue(&n)); nc.setProperty("p2p", QVariant::fromValue(&s)); nc.setBaseUrl(mock.url());
+        flow.setNet(&n); flow.setP2p(&s); flow.setNest(&nc);
+        n.injectMessage(QStringLiteral(R"({"t":"welcome","playerId":"amy","token":"T","profile":{"id":"amy","name":"A","coins":0,"gems":0,"mmr":1000,"inventory":[{"sku":"item_haste","qty":2}],"equipped":{}}})"));
+        const qint64 exp = QDateTime::currentSecsSinceEpoch() + 1800;
+        n.injectMessage(QStringLiteral(R"({"t":"p2p_peer","addr":"127.0.0.1","port":%2,"seed":"4242","host":true,"peerId":"bob","peerName":"B","matchId":"p2p-0123456789","p2pCode":"ABCDEFGH23456789","expiresAt":%1})").arg(exp).arg(lp));
+        QCOMPARE(flow.phase(), int(P2PTicketFlow::Choosing));
+        QCOMPARE(s.state(), int(P2PSession::Idle));   // nothing connects before our ticket
+        QVERIFY(flow.secondsLeft() > 0 && flow.secondsLeft() <= P2PTicketFlow::kChooseSecs);
+        QVERIFY(s.requireTickets());
+        flow.setUses("item_haste", 5); QCOMPARE(flow.totalUses(), 2);   // clipped to owned
+        // 1) insufficient items -> editable again, new request
+        mock.replies << qMakePair(409, QByteArray(R"({"error":{"code":"not_owned","message":"x"}})"));
+        flow.confirm();
+        QTRY_COMPARE(flow.phase(), int(P2PTicketFlow::Failed));
+        QCOMPARE(flow.errorCode(), QStringLiteral("insufficient_items")); QVERIFY(flow.canEdit()); QVERIFY(!flow.canRetry());
+        QVERIFY(!flow.message().isEmpty());
+        flow.setUses("item_haste", 1); QCOMPARE(flow.phase(), int(P2PTicketFlow::Choosing));
+        // 2) 503 -> retryable; retry resends the SAME requestId + body; 200 -> ticket -> connect
+        mock.replies << qMakePair(503, QByteArray()) << qMakePair(200, QByteArray());
+        mock.okBody = [&](const QJsonObject&) { return QJsonDocument(QJsonObject{{"ticket", makeTicket("amy", "bob", s.sessionPublicKey(), QDateTime::currentSecsSinceEpoch())}}).toJson(QJsonDocument::Compact); };
+        flow.confirm();
+        QTRY_COMPARE(flow.phase(), int(P2PTicketFlow::Failed));
+        QCOMPARE(flow.errorCode(), QStringLiteral("retryable_network")); QVERIFY(flow.canRetry());
+        QVERIFY(!flow.canEdit()); flow.setUses("item_haste", 2); flow.confirm();   // locked while the outcome is uncertain
+        QCOMPARE(flow.phase(), int(P2PTicketFlow::Failed)); QCOMPARE(mock.bodies.size(), 2);
+        flow.retry();
+        QTRY_COMPARE(flow.phase(), int(P2PTicketFlow::Connecting));
+        QCOMPARE(mock.bodies.size(), 3);
+        QVERIFY(mock.bodies[0].value("requestId") != mock.bodies[1].value("requestId"));   // loadout changed -> new request
+        QCOMPARE(mock.bodies[1], mock.bodies[2]);                                          // retry: byte-identical (idempotent)
+        QCOMPARE(mock.bodies[2].value("p2pCode").toString(), QStringLiteral("ABCDEFGH23456789"));
+        QCOMPARE(mock.bodies[2].value("items").toArray().size(), 1);
+        QCOMPARE(mock.bodies[2].value("sessionPubKey").toString(), s.sessionPublicKeyB64());
+        QVERIFY(s.hasTicket()); QCOMPARE(s.state(), int(P2PSession::Listening));
+        flow.cancel(); QCOMPARE(flow.phase(), int(P2PTicketFlow::Idle)); QVERIFY(!s.requireTickets());
+        // 2b) stale reply: cancel / new pairing while a request is in flight -> late reply is dropped
+        for (int mode = 0; mode < 2; ++mode) {
+            n.injectMessage(QStringLiteral(R"({"t":"p2p_peer","addr":"127.0.0.1","port":%2,"seed":"4242","host":true,"peerId":"bob","peerName":"B","matchId":"p2p-0123456789","p2pCode":"ABCDEFGH23456789","expiresAt":%1})").arg(exp).arg(lp));
+            mock.delayMs = 800; mock.replies << qMakePair(200, QByteArray());
+            const int nb = mock.bodies.size();
+            flow.confirm(); QCOMPARE(flow.phase(), int(P2PTicketFlow::Requesting));
+            QTRY_COMPARE(mock.bodies.size(), nb + 1);
+            if (mode == 0) flow.cancel();
+            n.injectMessage(QStringLiteral(R"({"t":"p2p_peer","addr":"127.0.0.1","port":%2,"seed":"4242","host":true,"peerId":"bob","peerName":"B","matchId":"p2p-9876543210","p2pCode":"ZYXWVUTS98765432","expiresAt":%1})").arg(exp).arg(lp));
+            QCOMPARE(flow.phase(), int(P2PTicketFlow::Choosing)); QVERIFY(!nc.busy());
+            QTest::qWait(1500);   // old reply would have arrived by now
+            QCOMPARE(flow.phase(), int(P2PTicketFlow::Choosing)); QVERIFY(!s.hasTicket()); QVERIFY(nc.ticketError().isEmpty());
+            mock.delayMs = 0; mock.replies.clear(); flow.cancel();
+        }
+        // 3) empty loadout is still a ticket request (items: [])
+        QSettings().setValue("p2p/lastLoadout", QByteArray("{}"));
+        n.injectMessage(QStringLiteral(R"({"t":"p2p_peer","addr":"127.0.0.1","port":%2,"seed":"4242","host":true,"peerId":"bob","peerName":"B","matchId":"p2p-0123456789","p2pCode":"ABCDEFGH23456789","expiresAt":%1})").arg(exp).arg(lp));
+        QCOMPARE(flow.totalUses(), 0);
+        mock.replies << qMakePair(409, QByteArray(R"({"error":{"code":"match_closed"}})"));
+        flow.confirm();
+        QTRY_COMPARE(flow.phase(), int(P2PTicketFlow::Failed));
+        QVERIFY(mock.bodies.last().value("items").isArray()); QCOMPARE(mock.bodies.last().value("items").toArray().size(), 0);
+        QCOMPARE(flow.errorCode(), QStringLiteral("expired")); QVERIFY(!flow.canRetry()); QVERIFY(!flow.canEdit());
+        flow.cancel();
+        // 4) deadline auto-submits the current choice
+        n.injectMessage(QStringLiteral(R"({"t":"p2p_peer","addr":"127.0.0.1","port":%2,"seed":"4242","host":true,"peerId":"bob","peerName":"B","matchId":"p2p-0123456789","p2pCode":"ABCDEFGH23456789","expiresAt":%1})").arg(exp).arg(lp));
+        mock.replies << qMakePair(503, QByteArray());
+        const int before = mock.bodies.size();
+        flow.setClockForTest(QDateTime::currentSecsSinceEpoch() + P2PTicketFlow::kChooseSecs + 1);
+        QTRY_COMPARE(mock.bodies.size(), before + 1);
+        flow.setClockForTest(0); flow.cancel();
+        // 5) registration about to expire -> no pick, explicit failure
+        n.injectMessage(QStringLiteral(R"({"t":"p2p_peer","addr":"127.0.0.1","port":%2,"seed":"4242","host":true,"peerId":"bob","peerName":"B","matchId":"p2p-0123456789","p2pCode":"ABCDEFGH23456789","expiresAt":%1})").arg(QDateTime::currentSecsSinceEpoch() + 10).arg(lp));
+        QCOMPARE(flow.phase(), int(P2PTicketFlow::Failed)); QCOMPARE(flow.errorCode(), QStringLiteral("expired"));
+        flow.cancel();
+        // 6) signaling errors are explicit (no silent fallback)
+        n.injectMessage(QStringLiteral(R"({"t":"error","code":"session_key_required","msg":"x"})"));
+        QCOMPARE(flow.phase(), int(P2PTicketFlow::Failed)); QVERIFY(flow.message().contains(QStringLiteral("更新")));
+        flow.cancel();
+        n.injectMessage(QStringLiteral(R"({"t":"error","code":"p2p_unavailable","msg":"retryable"})"));
+        QCOMPARE(flow.errorCode(), QStringLiteral("p2p_unavailable:retryable")); QVERIFY(!flow.canRetry());
+        QCOMPARE(flow.message(), P2PTicketFlow::signalErrorText("p2p_unavailable", "retryable"));
+        flow.cancel();
+        // 7) legacy (unregistered) p2p_peer is not handled by the flow
+        n.injectMessage(QStringLiteral(R"({"t":"p2p_peer","addr":"127.0.0.1","port":%1,"seed":"5","host":true})").arg(lp));
+        QCOMPARE(flow.phase(), int(P2PTicketFlow::Idle));
+        s.close();
+    }
+    void p2pRequireTicketsRejectsTicketlessPeer() {
+        const qint64 now = QDateTime::currentSecsSinceEpoch();
+        P2PSession host, join; prep(host, "amy", "bob");
+        QVERIFY(host.prepareSignal("4242", "bob")); host.setRequireTickets(true);
+        QVERIFY(host.setOwnTicket(makeTicket("amy", "bob", host.sessionPublicKey(), now), now));
+        QVERIFY(host.host(0)); join.join("127.0.0.1", host.listenPort());   // outdated peer: no ticket
+        QTRY_COMPARE_WITH_TIMEOUT(host.state(), int(P2PSession::Error), 5000);
+        QVERIFY(host.statusText().contains(QStringLiteral("更新")));
+    }
+    void p2pJoinerRetriesUntilHostListens() {
+        quint16 port; { QTcpServer t; QVERIFY(t.listen(QHostAddress::LocalHost, 0)); port = t.serverPort(); }
+        P2PSession host, join; join.setConnectRetryWindowMs(15000);
+        join.join("127.0.0.1", port);
+        QTest::qWait(800);
+        QVERIFY(join.state() != int(P2PSession::Error));   // refused connect is retried, not fatal
+        QVERIFY(host.host(port));
+        QTRY_COMPARE_WITH_TIMEOUT(join.state(), int(P2PSession::Running), 15000);
     }
     void p2pHandshakeTimeout() {
         P2PSession host; QVERIFY(host.host(0));

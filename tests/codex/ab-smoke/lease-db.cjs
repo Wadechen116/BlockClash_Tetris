@@ -259,7 +259,7 @@ class LeaseDatabase {
     // Explicit allowlist: no claims/release rows, raw token/hash, request JSON or private keys.
     return structuredClone({ testOnly: true, storage: 'in-memory-sql-model', database: false, syntheticTranscript: true,
       independentReplayVerified: false, now: new Date().toISOString(),
-      capabilities: { claim: true, renew: true, relinquish: true, reject: true, verifiedHandler: true, legalReplay: false },
+      capabilities: { claim: true, renew: true, relinquish: true, reject: true, verifiedHandler: true, legalReplay: this.replayFixture === true },
       issuer: this.issuer,
       matches: [...this.matches.values()].map((row) => ({ matchId: row.match_id, state: row.state, rulesVersion: row.rules_version,
         expiresAt: row.expires_at.toISOString(), finalizedAt: row.finalized_at?.toISOString() ?? null })),

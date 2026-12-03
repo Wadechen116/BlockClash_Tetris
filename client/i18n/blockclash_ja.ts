@@ -623,6 +623,42 @@
         <source>結算上傳失敗：%1（未入帳）</source>
         <translation>精算の送信に失敗：%1（未反映）</translation>
     </message>
+    <message>
+        <source>連線後端失敗，可重試（不會重複扣道具）</source>
+        <translation>バックエンドに接続できません。再試行できます（アイテムは二重に消費されません）</translation>
+    </message>
+    <message>
+        <source>道具數量不足，請調整配置</source>
+        <translation>アイテムが足りません。編成を調整してください</translation>
+    </message>
+    <message>
+        <source>對局登記已逾時，請重新配對</source>
+        <translation>対戦の登録が期限切れです。もう一度マッチングしてください</translation>
+    </message>
+    <message>
+        <source>工作階段金鑰不符，請重新配對</source>
+        <translation>セッションキーが一致しません。もう一度マッチングしてください</translation>
+    </message>
+    <message>
+        <source>本場票證已申請過，請重新配對</source>
+        <translation>この対戦のチケットは発行済みです。もう一度マッチングしてください</translation>
+    </message>
+    <message>
+        <source>道具不支援，請更新 App</source>
+        <translation>未対応のアイテムです。アプリを更新してください</translation>
+    </message>
+    <message>
+        <source>票證驗證失敗，請更新 App</source>
+        <translation>チケットの検証に失敗しました。アプリを更新してください</translation>
+    </message>
+    <message>
+        <source>伺服器未登記此對局，道具停用</source>
+        <translation>サーバーがこの対戦を登録していません。アイテムは無効です</translation>
+    </message>
+    <message>
+        <source>後端拒絕票證申請</source>
+        <translation>バックエンドがチケット申請を拒否しました</translation>
+    </message>
 </context>
 <context>
     <name>NetClient</name>
@@ -730,6 +766,10 @@
         <source>%1（隊長）</source>
         <translation>%1（リーダー）</translation>
     </message>
+    <message>
+        <source>P2P 工作階段金鑰無效</source>
+        <translation>P2P セッションキーが無効です</translation>
+    </message>
 </context>
 <context>
     <name>P2PScreen</name>
@@ -812,6 +852,74 @@
     <message>
         <source>P2P 道具對戰使用標準 DAS/ARR，你的自訂設定僅用於其他模式</source>
         <translation>アイテムありの P2P 対戦では標準の DAS/ARR を使用します。カスタム設定は他のモードでのみ適用されます</translation>
+    </message>
+    <message>
+        <source>加速對手</source>
+        <translation>相手を加速</translation>
+    </message>
+    <message>
+        <source>減速自己</source>
+        <translation>自分を減速</translation>
+    </message>
+    <message>
+        <source>遮蔽預覽</source>
+        <translation>プレビューを隠す</translation>
+    </message>
+    <message>
+        <source>選擇本場道具</source>
+        <translation>この対戦のアイテムを選択</translation>
+    </message>
+    <message>
+        <source>申請道具票證中…</source>
+        <translation>アイテムチケットを申請中…</translation>
+    </message>
+    <message>
+        <source>已取得票證，連線對手中…</source>
+        <translation>チケット取得済み、相手に接続中…</translation>
+    </message>
+    <message>
+        <source>無法開始道具對戰</source>
+        <translation>アイテム対戦を開始できません</translation>
+    </message>
+    <message>
+        <source>剩餘 %1 秒</source>
+        <translation>残り %1 秒</translation>
+    </message>
+    <message>
+        <source>擁有 %1</source>
+        <translation>所持 %1</translation>
+    </message>
+    <message>
+        <source>減少</source>
+        <translation>減らす</translation>
+    </message>
+    <message>
+        <source>增加</source>
+        <translation>増やす</translation>
+    </message>
+    <message>
+        <source>未選道具：本場仍會申請空票證（雙方必須都有票證）</source>
+        <translation>アイテム未選択：空のチケットを申請します（双方にチケットが必要）</translation>
+    </message>
+    <message>
+        <source>時間到會自動以目前選擇申請票證</source>
+        <translation>時間切れになると現在の選択で自動申請します</translation>
+    </message>
+    <message>
+        <source>確認道具</source>
+        <translation>アイテムを確定</translation>
+    </message>
+    <message>
+        <source>清空道具</source>
+        <translation>アイテムをクリア</translation>
+    </message>
+    <message>
+        <source>重試</source>
+        <translation>再試行</translation>
+    </message>
+    <message>
+        <source>放棄配對</source>
+        <translation>マッチングをやめる</translation>
     </message>
 </context>
 <context>
@@ -987,6 +1095,37 @@
     <message>
         <source>對戰結束</source>
         <translation>対戦終了</translation>
+    </message>
+    <message>
+        <source>等待對手準備（%1 秒）…</source>
+        <translation>相手の準備を待っています（%1 秒）…</translation>
+    </message>
+    <message>
+        <source>對手沒有道具票證：雙方都必須更新到最新版 App</source>
+        <translation>相手にアイテムチケットがありません：双方が最新版アプリに更新してください</translation>
+    </message>
+</context>
+<context>
+    <name>P2PTicketFlow</name>
+    <message>
+        <source>伺服器要求新版點對點協定，請更新 App 後再配對</source>
+        <translation>サーバーは新しい P2P プロトコルを要求しています。アプリを更新してから再度マッチングしてください</translation>
+    </message>
+    <message>
+        <source>工作階段金鑰無效，請更新 App 後再配對</source>
+        <translation>セッションキーが無効です。アプリを更新してから再度マッチングしてください</translation>
+    </message>
+    <message>
+        <source>後端暫時無法登記對局，請稍後重新建立房間</source>
+        <translation>バックエンドが一時的に対戦を登録できません。後でルームを作り直してください</translation>
+    </message>
+    <message>
+        <source>對手在登記期間離線，請重新配對</source>
+        <translation>登録中に相手がオフラインになりました。もう一度マッチングしてください</translation>
+    </message>
+    <message>
+        <source>後端拒絕登記此對局，請重新建立房間</source>
+        <translation>バックエンドがこの対戦の登録を拒否しました。ルームを作り直してください</translation>
     </message>
 </context>
 <context>
@@ -1417,8 +1556,8 @@
         <translation>ショップ</translation>
     </message>
     <message>
-        <source>%1 %2　寶石 %3</source>
-        <translation>%1 %2　ジェム %3</translation>
+        <source>%1 %2&#x3000;寶石 %3</source>
+        <translation>%1 %2&#x3000;ジェム %3</translation>
     </message>
     <message>
         <source>寶石 %1</source>

@@ -363,3 +363,23 @@ core/ (純 C++17 決定性遊戲核心，三端共用)        backend/ (NestJS�
 - 修正鏈：`hashFiles` 在 job 層 `if:` 不合法 → qtsvg 不是 aqt 模組（已含於 base）→ aqt 已無 mingw1120（改 1310）→ Linux 執行檔 `client/BlockClash` 與 QML 模組目錄同名（模組改輸出到 `qml/BlockClash`）→ Qt 6.5 androiddeployqt 自動選 android-36，AGP 7.4 的 aapt2 讀不了（改用只含 android-33 的乾淨 SDK）。
 - 後端 PG 套件第一次在真 PostgreSQL 16 執行，抓到 `inconsistent types deduced for parameter $2`（varchar 欄位與 text 字面值共用同一參數），以 `::varchar` 修正。模擬資料庫測不出此類錯誤，真資料庫 CI 是必要的。
 - 未登入的 GitHub API 每小時 60 次；失敗細節改由後端 job 輸出公開 annotation 讀取。
+
+## 2026-12-03 P2P 配對向後端登記（I-35）
+
+- **缺口**：`Server::handleP2p` 配對後從不呼叫 `POST /internal/v1/p2p/matches/register`，也沒有雙方工作階段公鑰（session public key），所以 `POST /v1/p2p/tickets`（以 p2pCode 查對局）在正式環境必然 404，道具票證無法使用。
+- **協定**：`p2p_offer/p2p_join` 加 `sessionPubKey`（raw32 Ed25519，標準化無填充 base64url（Base64 URL-safe encoding））；`p2p_peer` 加 `matchId/p2pCode/expiresAt`（全有或全無）。
+- **伺服器**：join 後建立 pending（pendingId 單調遞增），非同步登記；回呼以 (pendingId, attempt) 比對，配對已取消（任一方斷線 → 另一方收 `p2p_unavailable peer_disconnected`）或已被取代的回應一律丟棄。成功後才送 `p2p_peer`。登記 identity 固定（matchId `p2p-<uuid>`、seed、金鑰），僅確定的 409 `code_conflict` 換碼（≤3 次）；結果不明（逾時／傳輸失敗／429／5xx）依 Codex 要求以位元組相同的內容重送（後端對相同正規化內容冪等，不會產生第二筆登記），退避 250／500 ms 且不早於 Retry-After，共 3 次；之後才回 `retryable`。
+- **代碼設計（速度與安全取捨）**：後端 `p2p_matches.p2p_code UNIQUE` 且不回收，6 字元房間代碼重複使用會永久衝突，因此登記代碼另以 `QRandomGenerator::system()` 產生 16 字元（約 80 bits），衝突機率可忽略，且房間代碼可照常重用。
+- **設定**：`p2p-register` 預設開；`=false`（舊的無票證信令）只允許搭配 `--nest-mock`，有真後端時登記失敗一律回報錯誤、不降級。
+- **用戶端**：P2PScreen 送 `p2p.sessionPublicKey`；NetClient 保存 `p2pMatchId/p2pCode`；`NestClient::requestTicket("")` 預設使用 `net.p2pCode`，無登記代碼時不發請求。
+- **測試**：見 ISSUES I-35 證據。tst_p2p_live_e2e 改以 `bcs::HttpNestClient::p2pRegister`（伺服器正式路由）登記；完整 WebSocket 路徑僅以 MockNestClient 驗證（不在該測試啟動 edge 伺服器，避免額外依賴）。
+
+## 2026-12-03 配對後道具配置與票證申請（I-35 用戶端 UI）
+- **流程**：新類別 `P2PTicketFlow`（client/src）。收到帶 `matchId/p2pCode/expiresAt` 的 `p2p_peer` 後不立即連線：先 `P2PSession::prepareSignal`（綁定種子與對手 ID）＋ `setRequireTickets(true)`，進入「選擇道具」（20 秒，且不超過 `expiresAt − 30 秒`；預設為上次配置 `QSettings p2p/lastLoadout`，依庫存截斷；只列 bc-rules-1 道具 id 1..3）。確認或時間到 → `NestClient::requestTicket`（空配置仍送 `items: []`）→ `setOwnTicket` 成功後才 `startFromSignalStr`。未登記（舊伺服器）的 `p2p_peer` 仍由 GameSession 直接開始（舊行為）。
+- **強制雙方票證**：`requireTickets` 時任一方握手訊息無票證 → 失敗並提示更新 App，不降級為無道具對局。
+- **時序（速度與安全取捨）**：主機取得票證後才監聽；客端取得票證後連線，被拒（ConnectionRefused／逾時）時在 60 秒視窗內每 0.5 秒重試，避免兩人選擇時間不同導致失敗，而不必增加額外的信令往返。
+- **票證失敗分類**（`NestClient::classifyTicketFailure`）：無 HTTP 回應／5xx／429／`transaction_busy` → `retryable_network`，「重試」以**相同 requestId 與內容**重送（後端回傳已存的回應，不重複扣道具）；`not_owned` → `insufficient_items`（可改配置，改後用新 requestId）；`match_closed`／`match_not_found` → `expired`；`session_key_mismatch`、`ticket_exists`／`idempotency_conflict`、`unsupported_item`、簽章無效、其他 4xx 各有明確訊息。
+- **信令錯誤**：`session_key_required`、`bad_session_key` → 「請更新 App」；`p2p_unavailable` 依 `retryable`／`rejected`／`peer_disconnected` 各自訊息。
+- **UI**：P2PScreen 頂端面板，圖示優先（item_* 圖示、timer 倒數、move_left/move_right 增減、confirm／cancel 清空／retry／exit 放棄）；8 語系翻譯完成。截圖 hook：`--p2pflow=choose|failed|retry`。
+- **測試**：bc_client_tests `p2pTicketFlowPure`、`p2pTicketFlowMockNest`（本機 HTTP 模擬 Nest：不足→改配置、503→同 requestId 重試→票證→監聽、空配置、到期自動送出、即將逾時、信令錯誤、舊伺服器）、`p2pRequireTicketsRejectsTicketlessPeer`、`p2pJoinerRetriesUntilHostListens`；build_win.bat 11/11 BUILD_OK。
+- **Codex 審查修正（同日）**：(1) 結果不明（可重試）時鎖定配置，「重試」只送同一份 body＋requestId，直到確定結果或新配對；(2) `NestClient` 加票證請求世代（generation）防護：回應需與送出時的世代、body、`sessionPubKey`、`net.p2pCode` 全部相同才處理，`cancelTicket()`（取消／新 `p2p_peer`）會中止進行中的請求並清除 busy；(3) 回歸測試：進行中請求遇到取消或新配對後，延遲回應不影響新流程（不進入 Failed、不取得錯誤票證）。不另加逾時（沿用 `setTransferTimeout(10000)`）。

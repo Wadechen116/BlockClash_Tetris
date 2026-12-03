@@ -16,6 +16,8 @@ bool isValidPurchaseId(const QString& s);   // backend: 8..128 chars [A-Za-z0-9_
 bool isValidUuid(const QString& s);         // backend player ids (canonical 8-4-4-4-12 hex)
 bool isValidSku(const QString& s);          // backend identifier: 1..64 chars [A-Za-z0-9_.:-]
 bool isValidCode(const QString& s, int len); // party / p2p codes
+// backend p2p/contracts.ts rawBase64url(v, 32): canonical unpadded base64url of exactly 32 bytes
+bool isValidSessionPubKey(const QString& s);
 
 // Field readers: return false when the field is missing (if required) or of the wrong type /
 // out of range. Absent optional fields leave *out untouched and return true.

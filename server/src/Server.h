@@ -94,7 +94,24 @@ private:
         quint64 profileGen = 0;         // bumped by every profile read/write: older background profile replies drop
     };
     struct Party { QString code, leader; QStringList members; quint64 revision = 0; };
-    struct P2pRoom { QString code, hostAccount, hostAddr; quint16 hostPort = 0; quint64 seed = 0; qint64 expiresMs = 0; };
+    struct P2pRoom { QString code, hostAccount, hostAddr, hostKey; quint16 hostPort = 0; quint64 seed = 0; qint64 expiresMs = 0; };
+    // A joined pair whose backend registration is in flight (Config::p2pRegister). Keyed by a local
+    // id; p2p_peer is sent only after the backend accepted the registration.
+    struct P2pPending {
+        P2pRoom room;
+        QWebSocket* hostWs = nullptr; QWebSocket* guestWs = nullptr;
+        QString guestAccount, guestAddr, guestKey;
+        quint16 guestPort = 0;
+        QJsonValue guestRid;
+        QString matchId, p2pCode;
+        QJsonObject body;          // exact registration body; uncertain failures resend it unchanged
+        int attempt = 0;           // request token (every send), guards late replies/timers
+        int codeAttempts = 0, uncertainRetries = 0;
+    };
+    void p2pRegisterAttempt(quint64 pendingId, bool newCode);
+    void p2pRegisterSend(quint64 pendingId);
+    void p2pPendingFail(const P2pPending& p, const QString& msg);
+    void p2pPendingDropAccount(const QString& accountId);
 
     void onNewConnection();
     void onText(QWebSocket* ws, const QString& text);
@@ -149,6 +166,8 @@ private:
     std::map<QString, int> perIp_;
     std::map<QString, Party> parties_;
     std::map<QString, P2pRoom> p2p_;
+    std::map<quint64, P2pPending> p2pPending_;
+    quint64 p2pPendingSeq_ = 0;
     std::map<QString, MatchRoom*> rooms_;          // matchId -> room
     std::map<QString, QString> accountMatch_;       // accountId -> matchId (also while reserving)
     std::map<QString, QStringList> awaitingSettlement_;   // matchId -> players to notify on match_settled

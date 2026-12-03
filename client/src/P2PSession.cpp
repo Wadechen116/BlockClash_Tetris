@@ -3,6 +3,7 @@
 #include <QHostAddress>
 #include <QNetworkInterface>
 #include <QRandomGenerator>
+#include <QTimer>
 namespace P = blockclash::proto;
 
 namespace {
@@ -102,7 +103,7 @@ void P2PSession::resetConnection() {
 
 void P2PSession::close() {
     resetConnection();
-    signalSeed_ = false;
+    signalSeed_ = false; requireTickets_ = false; retryWindowMs_ = 0; retrySince_.invalidate();
     newSession();   // a session key / ticket is single-use
     setState(Idle, tr("尚未連線"));
 }
@@ -123,7 +124,17 @@ void P2PSession::join(const QString& addr, int port) {
     resetConnection();
     isHost_ = false;
     if (addr.trimmed().isEmpty() || port <= 0 || port > 65535) { fail(tr("位址或埠無效")); return; }
+    if (!retrySince_.isValid() || joinAddr_ != addr.trimmed() || joinPort_ != port) retrySince_.start();
+    joinAddr_ = addr.trimmed(); joinPort_ = port;
     auto* s = new QTcpSocket(this);
+    // the host may still be choosing items / requesting its ticket: retry refused connects in the window
+    connect(s, &QTcpSocket::errorOccurred, this, [this, s](QAbstractSocket::SocketError e) {
+        if (s != sock_ || state_ != Connecting || retryWindowMs_ <= 0 || retrySince_.elapsed() > retryWindowMs_) return;
+        if (e != QAbstractSocket::ConnectionRefusedError && e != QAbstractSocket::SocketTimeoutError && e != QAbstractSocket::NetworkError) return;
+        sock_->disconnect(this); sock_->abort(); sock_->deleteLater(); sock_ = nullptr; watchdog_.stop();
+        setState(Connecting, tr("等待對手準備（%1 秒）…").arg((retryWindowMs_ - retrySince_.elapsed()) / 1000));
+        QTimer::singleShot(500, this, [this] { if (state_ == Connecting && !sock_) join(joinAddr_, joinPort_); });
+    }, Qt::DirectConnection);   // before adopt(): runs ahead of its fail() handler
     adopt(s);
     setState(Connecting, tr("連線到 %1:%2…").arg(addr).arg(port));
     connect(s, &QTcpSocket::connected, this, [this] {
@@ -133,6 +144,12 @@ void P2PSession::join(const QString& addr, int port) {
     s->connectToHost(addr.trimmed(), quint16(port));
 }
 
+bool P2PSession::prepareSignal(const QString& seed, const QString& peerId) {
+    bool ok = false; const quint64 sd = seed.toULongLong(&ok);
+    if (!ok) { fail(tr("配對資料無效")); return false; }
+    seed_ = sd; signalSeed_ = true; expectedPeerId_ = peerId;
+    return true;
+}
 bool P2PSession::startFromSignalStr(const QString& addr, int port, const QString& seed, bool asHost, const QString& peerId) {
     bool ok = false; const quint64 sd = seed.toULongLong(&ok);
     if (!ok) { fail(tr("配對資料無效")); return false; }
@@ -152,6 +169,7 @@ void P2PSession::joinHostPort(const QString& hp) {
 }
 
 void P2PSession::startFromSignal(const QString& addr, int port, quint64 seed, bool asHost) {
+    retrySince_.invalidate();
     seed_ = seed; signalSeed_ = true;
     if (asHost) host(port); else join(addr, port);
 }
@@ -248,6 +266,7 @@ void P2PSession::handleHello(const QByteArray& raw) {
         }
     }
     if (hasTicket() && ownTicket_.seed != seed_) { fail(tr("票證種子與對局不符")); return; }
+    if (requireTickets_ && (!hasTicket() || !peerHasTicket)) { fail(tr("對手沒有道具票證：雙方都必須更新到最新版 App")); return; }
     itemsEnabled_ = hasTicket() && peerHasTicket;   // both hellos are visible to both peers -> same decision
 
     if (!channel_->derive(*kx, isHost_)) { fail(tr("金鑰交換失敗")); return; }

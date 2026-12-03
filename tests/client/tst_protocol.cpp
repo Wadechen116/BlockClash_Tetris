@@ -127,6 +127,30 @@ private slots:
                          {"peerId", "p9"}, {"peerName", "Bob"}};
         auto pp = parseP2pPeer(peer); QVERIFY(pp); QCOMPARE(pp->peerName, QString("Bob")); QCOMPARE(pp->seed, quint64(18446744073709551615ULL));
     }
+    void p2pRegistrationFields() {
+        // sessionPubKey: canonical unpadded base64url of exactly 32 bytes
+        const QString k = QString::fromLatin1(QByteArray(32, '\x7f').toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+        QVERIFY(isSessionPubKey(k));
+        QVERIFY(!isSessionPubKey(k + "="));                       // padding
+        QVERIFY(!isSessionPubKey(k.left(42)));                    // short
+        QVERIFY(!isSessionPubKey(QString(k).replace(0, 1, "+"))); // standard alphabet
+        QString nc = k; nc[42] = QLatin1Char(nc[42] == QLatin1Char('8') ? '9' : '8');
+        QVERIFY(!isSessionPubKey(nc));                            // non-canonical trailing bits
+        QVERIFY(!isSessionPubKey(QString()));
+        QCOMPARE(p2pOffer({}, k).value("sessionPubKey").toString(), k);
+        QVERIFY(!p2pOffer().contains("sessionPubKey"));
+        QCOMPARE(p2pJoin("ABCDEF", k).value("sessionPubKey").toString(), k);
+        // p2p_peer registration fields: all-or-none, strict formats
+        P2pPeer p{"1.2.3.4", 7000, 42, true, "p9", "Bob", "p2p-0123456789", "ABCDEFGH2345JKLM", 1800000000};
+        auto pp = parseP2pPeer(p2pPeer(p)); QVERIFY(pp);
+        QCOMPARE(pp->matchId, p.matchId); QCOMPARE(pp->p2pCode, p.p2pCode); QCOMPARE(pp->expiresAt, p.expiresAt);
+        auto legacy = parseP2pPeer(p2pPeer({"1.2.3.4", 7000, 42, true})); QVERIFY(legacy); QVERIFY(legacy->matchId.isEmpty());
+        auto bad = [&](const char* key, const QJsonValue& v) { auto o = p2pPeer(p); if (v.isUndefined()) o.remove(key); else o[key] = v; return !parseP2pPeer(o); };
+        QVERIFY(bad("matchId", QJsonValue::Undefined)); QVERIFY(bad("p2pCode", QJsonValue::Undefined)); QVERIFY(bad("expiresAt", QJsonValue::Undefined));
+        QVERIFY(bad("matchId", "short")); QVERIFY(bad("matchId", "p2p match id")); QVERIFY(bad("matchId", QString(129, 'a')));
+        QVERIFY(bad("p2pCode", "abcdef")); QVERIFY(bad("p2pCode", "ABC")); QVERIFY(bad("p2pCode", QString(17, 'A')));
+        QVERIFY(bad("expiresAt", 0)); QVERIFY(bad("expiresAt", "1800000000")); QVERIFY(bad("expiresAt", 1.5));
+    }
     void snapRoundTrip() {
         Snap s; s.matchId = "m"; s.frame = 33;
         SnapPlayer p; p.playerId = "a"; p.board = QByteArray(kBoardBytes, 1); p.piece = 3; p.next = {1, 2, 3}; p.score = 900; p.alive = false;

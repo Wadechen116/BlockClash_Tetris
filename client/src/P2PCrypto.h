@@ -91,6 +91,9 @@ public:
     // Build-time BC_TICKET_KEYRING ("kid=base64url,..."). Empty by default: no issuer is trusted,
     // so P2P items stay disabled. The public RFC 8032 fixture key is NEVER shipped as a default.
     static Keyring builtinKeyring();
+    // Same "kid=base64url(raw32),..." parser as builtinKeyring(), for a runtime spec (opt-in live E2E test only;
+    // production code trusts only the build-time keyring).
+    static Keyring parseKeyring(const QString& spec);
     bool hasTrustedKeys() const { return !keys_.isEmpty(); }
     static std::optional<QByteArray> signingBytes(const QJsonObject& ticket);   // domain || canonical(ticket \ sig)
 

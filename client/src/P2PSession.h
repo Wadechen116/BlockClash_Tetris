@@ -57,6 +57,13 @@ public:
     // QML entry for server signaling (p2p_peer): seed as decimal string (u64), peerId binds the expected ticket
     Q_INVOKABLE bool startFromSignalStr(const QString& addr, int port, const QString& seed, bool asHost, const QString& peerId);
 
+    // Registered (backend) P2P: bind seed + peer before requesting our ticket, and require both peers to
+    // present a ticket (a peer without one is an outdated app -> explicit failure, never a silent item-less match).
+    bool prepareSignal(const QString& seed, const QString& peerId);
+    void setRequireTickets(bool on) { requireTickets_ = on; }
+    bool requireTickets() const { return requireTickets_; }
+    // Joiner: keep retrying a refused/unreachable connect for this long (the host may still be choosing items).
+    void setConnectRetryWindowMs(int ms) { retryWindowMs_ = ms; }
     // tickets: call newSession() first, obtain a ticket for sessionPublicKey(), then setOwnTicket().
     Q_INVOKABLE void newSession();
     QByteArray sessionPublicKey() const { return identity_ ? identity_->publicKey() : QByteArray(); }
@@ -145,7 +152,10 @@ private:
 
     State state_ = Idle;
     QString status_, peerName_, localName_;
-    bool isHost_ = false, signalSeed_ = false;
+    bool isHost_ = false, signalSeed_ = false, requireTickets_ = false;
+    int retryWindowMs_ = 0;
+    QElapsedTimer retrySince_;
+    QString joinAddr_; int joinPort_ = 0;
     QString localPlayerId_, expectedPeerId_;
     quint64 seed_ = 0;
     int das_ = 10, arr_ = 2, sentDas_ = 10, sentArr_ = 2, peerDas_ = 10, peerArr_ = 2;

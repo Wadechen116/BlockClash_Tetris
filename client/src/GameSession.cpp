@@ -182,6 +182,8 @@ void GameSession::setNet(NetClient* n) {
         connect(n, &NetClient::p2pPeer, this, [this, n](const QString& addr, int port, const QString& seed, bool host,
                                                          const QString& peerId, const QString&) {
             if (!p2p_) return;
+            // Registered (backend) pairing: P2PTicketFlow starts the connection only after our ticket is issued.
+            if (!n->p2pCode().isEmpty()) return;
             p2p_->setLocalPlayerId(n->playerId());
             p2p_->startFromSignalStr(addr, port, seed, host, peerId);
         });
@@ -977,8 +979,8 @@ void GameSession::stepP2p() {
     // 1) schedule our input for frame_ + delay (inputs for frames < delay are implicitly 0)
     const uint16_t k = localKeys();
     while (localSent_ <= qint64(frame_) + P2PSession::kInputDelay) {
-        P2PSession::InputRec rec{k, pendingItem_};
-        pendingItem_.reset();
+        P2PSession::InputRec rec = p2pScript_ ? p2pScript_(localSent_) : P2PSession::InputRec{k, pendingItem_};
+        if (!p2pScript_) pendingItem_.reset();
         p2p_->sendInput(localSent_, rec);
         localInputs_.insert(localSent_, rec);
         ++localSent_;

@@ -33,13 +33,33 @@ public:
     bool busy() const { return busy_; }
     bool settled() const { return settled_; }
     int creditedCoins() const { return coins_; }
-    // items: [{slot, sku, uses}] loadout to reserve; requestId is generated per request (idempotency key)
+    // items: [{slot, sku, uses}] loadout to reserve; requestId is generated per request (idempotency key).
+    // p2pCode empty -> net.p2pCode (registration code from p2p_peer).
     Q_INVOKABLE void requestTicket(const QString& p2pCode, const QVariantList& items = {});
+    // Re-send the last ticket request byte-identically (same requestId): the backend returns the stored
+    // response if the first attempt was committed, so an unknown outcome never debits twice.
+    Q_INVOKABLE bool retryTicket();
+    // Abort the in-flight ticket request and forget its body (cancel / new pairing): a late reply is dropped.
+    Q_INVOKABLE void cancelTicket();
+    Q_PROPERTY(QString ticketError READ ticketError NOTIFY changed)       // last failure code ("" = none)
+    Q_PROPERTY(bool ticketRetryable READ ticketRetryable NOTIFY changed)
+    QString ticketError() const { return ticketErr_; }
+    bool ticketRetryable() const { return ticketRetry_; }
+    // Failure classification of POST /v1/p2p/tickets (pure; tested). httpStatus 0 = no HTTP response.
+    // code: retryable_network | insufficient_items | expired | session_key_mismatch | ticket_conflict |
+    //       unsupported_item | ticket_invalid | rejected.
+    struct TicketFailure { QString code; bool retryable = false; };
+    static TicketFailure classifyTicketFailure(int httpStatus, bool transportError, const QByteArray& body);
+    static QString ticketFailureText(const QString& code);
     Q_INVOKABLE void settle(const QJsonObject& payload);
     static bool urlAllowed(const QString& url, bool dev);
+    // test-only (C++ only, opt-in live E2E): bearer + authenticated player id used when no NetClient is wired.
+    // Production always wires `net` (QML) and never calls this; with `net` set it is ignored.
+    void setAuthForTest(const QString& bearer, const QString& playerId) { testBearer_ = bearer; testPlayerId_ = playerId; }
 signals:
     void changed();
     void ticketReceived();
+    void ticketFailed(const QString& code, bool retryable);
 protected:
     bool eventFilter(QObject* o, QEvent* e) override;
 private:
@@ -59,5 +79,14 @@ private:
     QPointer<NetClient> net_;
     QPointer<P2PSession> p2p_;
     QString base_, ticketState_, settleState_;
+    QString testBearer_, testPlayerId_;   // setAuthForTest only
+    QByteArray bearer() const { return net_ ? net_->storedToken().toUtf8() : testBearer_.toUtf8(); }
+    QString authPlayerId() const { return net_ ? net_->playerId() : testPlayerId_; }
     bool busy_ = false;
+    QJsonObject lastTicketBody_;
+    quint64 ticketGen_ = 0;                 // bumped on every send/cancel; stale replies are dropped
+    QPointer<QNetworkReply> ticketReply_;   // for retryTicket (same requestId)
+    QString ticketErr_; bool ticketRetry_ = false;
+    void sendTicket(const QJsonObject& body);
+    void ticketFail(const QString& code, bool retryable);
 };

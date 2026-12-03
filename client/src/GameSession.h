@@ -121,6 +121,10 @@ public:
     bool debugP2pFrame(quint16 k0, const std::optional<blockclash::proto::P2pItem>& i0,
                        quint16 k1, const std::optional<blockclash::proto::P2pItem>& i1);
     QJsonArray p2pRowsForTest() const { return p2pRows_; }
+    // test-only (C++ only): replace the local P2P input (keys + item) scheduled for each lockstep frame with a
+    // pure function of that frame number, so a live two-peer match is deterministic regardless of network
+    // timing. Empty (default) = keyboard/touch input and useItem(), unchanged.
+    void setP2pInputScriptForTest(std::function<P2PSession::InputRec(qint64 frame)> f) { p2pScript_ = std::move(f); }
     QString finalStateHashForTest() const { return finalStateHashHex(); }
     QByteArray stateBytesForTest(int p) const { const auto b = games_[size_t(p)]->stateBytes(); return QByteArray(reinterpret_cast<const char*>(b.data()), qsizetype(b.size())); }
     Q_INVOKABLE static QVariantMap personalBests();
@@ -292,6 +296,7 @@ private:
     QString catalogRulesVersion_;
     QHash<int, QString> catalogItemKind_;   // from catalog `rules` (online hotbar + P2P cross-check)
     QJsonArray p2pRows_;
+    std::function<P2PSession::InputRec(qint64)> p2pScript_;   // test-only, see setP2pInputScriptForTest
     bool peerEnded_ = false;   // canonical input log rows
     static constexpr quint64 kP2pMaxFrames = 54000;
     QString finalStateHashHex() const;

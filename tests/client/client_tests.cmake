@@ -6,7 +6,8 @@ add_executable(bc_client_tests ${PROJECT_SOURCE_DIR}/tests/client/tst_client.cpp
   ${_cs}/PlayerView.cpp ${_cs}/PlayerView.h ${_cs}/KeyInput.cpp ${_cs}/KeyInput.h
   ${_cs}/NetClient.cpp ${_cs}/NetClient.h ${_cs}/CatalogText.cpp ${_cs}/CatalogText.h ${_cs}/P2PSession.cpp ${_cs}/P2PSession.h
   ${_cs}/GameSession.cpp ${_cs}/GameSession.h ${_cs}/Feedback.cpp ${_cs}/Feedback.h
-  ${_cs}/P2PCrypto.cpp ${_cs}/P2PCrypto.h ${_cs}/AudioManager.cpp ${_cs}/AudioManager.h ${_cs}/BlockMaterial.cpp ${_cs}/BlockMaterial.h ${_cs}/PerfStats.cpp ${_cs}/PerfStats.h)
+  ${_cs}/P2PCrypto.cpp ${_cs}/P2PCrypto.h ${_cs}/AudioManager.cpp ${_cs}/AudioManager.h ${_cs}/BlockMaterial.cpp ${_cs}/BlockMaterial.h ${_cs}/PerfStats.cpp ${_cs}/PerfStats.h
+  ${_cs}/NestClient.cpp ${_cs}/NestClient.h ${_cs}/P2PTicketFlow.cpp ${_cs}/P2PTicketFlow.h)
 set_target_properties(bc_client_tests PROPERTIES AUTOMOC ON)
 target_include_directories(bc_client_tests PRIVATE ${_cs})
 target_compile_definitions(bc_client_tests PRIVATE BC_TICKET_KEYRING="" BC_TEST_VECTORS_DIR="${PROJECT_SOURCE_DIR}/backend/test-vectors")
@@ -92,3 +93,22 @@ target_compile_definitions(bc_state_vectors_tests PRIVATE BC_VECTORS_DIR="${PROJ
 target_link_libraries(bc_state_vectors_tests PRIVATE bc_core bc_protocol Qt6::Test Qt6::Network Qt6::WebSockets)
 add_test(NAME bc_state_vectors_tests COMMAND bc_state_vectors_tests)
 set_tests_properties(bc_state_vectors_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTEST_FUNCTION_TIMEOUT=60000" TIMEOUT 120)
+
+# Opt-in LIVE end-to-end P2P match against a running backend (positive path): register -> tickets -> real
+# loopback lockstep -> both client settles -> server P2pVerifier (lease mode, HttpNestClient) -> settled.
+# QSKIPs unless BC_P2P_E2E_URL is set (see the env list at the top of tst_p2p_live_e2e.cpp). Server sources are
+# compiled read-only; ${_cs} precedes ${_ss} so the test's "NestClient.h" is the client one.
+add_executable(bc_p2p_live_e2e_tests ${PROJECT_SOURCE_DIR}/tests/client/tst_p2p_live_e2e.cpp
+  ${_ss}/P2pVerifier.cpp ${_ss}/P2pVerifier.h ${_ss}/NestClient.cpp ${_ss}/NestClient.h ${_ss}/Metrics.cpp ${_ss}/Metrics.h
+  ${_ss}/CanonicalJson.cpp ${_ss}/CanonicalJson.h ${_ss}/ItemRulesDoc.cpp ${_ss}/ItemRulesDoc.h ${_ss}/Validation.cpp ${_ss}/Validation.h
+  ${_ss}/Log.cpp ${_ss}/Log.h ${_ss}/MatchSim.cpp ${_ss}/MatchSim.h ${_ss}/GarbageRouter.cpp ${_ss}/GarbageRouter.h ${_ss}/Common.cpp ${_ss}/Common.h
+  ${_cs}/NestClient.cpp ${_cs}/NestClient.h
+  ${_cs}/PlayerView.cpp ${_cs}/PlayerView.h ${_cs}/KeyInput.cpp ${_cs}/KeyInput.h
+  ${_cs}/NetClient.cpp ${_cs}/NetClient.h ${_cs}/CatalogText.cpp ${_cs}/CatalogText.h ${_cs}/P2PSession.cpp ${_cs}/P2PSession.h
+  ${_cs}/GameSession.cpp ${_cs}/GameSession.h ${_cs}/P2PCrypto.cpp ${_cs}/P2PCrypto.h ${_cs}/PerfStats.cpp ${_cs}/PerfStats.h)
+set_target_properties(bc_p2p_live_e2e_tests PROPERTIES AUTOMOC ON)
+target_include_directories(bc_p2p_live_e2e_tests PRIVATE ${_cs} ${_ss})
+target_compile_definitions(bc_p2p_live_e2e_tests PRIVATE BC_TICKET_KEYRING="")   # trusted keys come from the env at runtime
+target_link_libraries(bc_p2p_live_e2e_tests PRIVATE bc_sodium bc_core bc_protocol Qt6::Test Qt6::Qml Qt6::Network Qt6::WebSockets Qt6::Gui)
+add_test(NAME bc_p2p_live_e2e_tests COMMAND bc_p2p_live_e2e_tests)
+set_tests_properties(bc_p2p_live_e2e_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTEST_FUNCTION_TIMEOUT=300000" TIMEOUT 360)

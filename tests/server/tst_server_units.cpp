@@ -10,6 +10,7 @@
 #include "Matchmaker.h"
 #include "NestClient.h"
 #include <QJsonArray>
+#include <QUuid>
 #include "Outbox.h"
 #include "Presence.h"
 #include "RateLimiter.h"
@@ -88,6 +89,61 @@ private slots:
         QVERIFY(!c.validate().isEmpty());                             // mock only in dev
     }
 
+    void p2pRegisterConfigAndKeys() {
+        Config c; c.dev = true; c.nestToken = QString(40, QLatin1Char('t'));
+        QVERIFY(c.p2pRegister);                                        // default on
+        c.p2pRegister = false;
+        QVERIFY(c.validate().contains(QStringLiteral("p2p-register"))); // no ticketless downgrade with a real backend
+        c.nestMock = true; c.nestToken.clear();
+        QVERIFY(c.validate().isEmpty());
+        QString err;
+        QVERIFY(Config::load({QStringLiteral("x"), QStringLiteral("--p2p-register=false")}, {}, &c, &err));
+        QVERIFY(!c.p2pRegister);
+        const QString k = QString::fromLatin1(QByteArray(32, '\x7f').toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+        QVERIFY(isValidSessionPubKey(k));
+        QVERIFY(!isValidSessionPubKey(k + QStringLiteral("=")));
+        QVERIFY(!isValidSessionPubKey(k.left(42)));
+        QString nc = k; nc[42] = QLatin1Char('9');                     // '8' -> '9': nonzero spare bits
+        QVERIFY(!isValidSessionPubKey(nc));
+        QVERIFY(!isValidSessionPubKey(QString(k).replace(0, 1, QStringLiteral("+"))));
+    }
+    void mockP2pRegisterContract() {
+        MockNestClient m;
+        auto key = [](char f) { return QString::fromLatin1(QByteArray(32, f).toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals)); };
+        const QString a = QUuid::createUuid().toString(QUuid::WithoutBraces), b = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        auto body = [&](const QString& id, const QString& code) {
+            return QJsonObject{{"matchId", id}, {"p2pCode", code}, {"seed", "18446744073709551615"}, {"rulesVersion", "bc-rules-1"},
+                               {"players", QJsonArray{QJsonObject{{"playerId", a}, {"sessionPubKey", key('a')}},
+                                                      QJsonObject{{"playerId", b}, {"sessionPubKey", key('b')}}}}};
+        };
+        auto call = [&](const QJsonObject& o) {
+            NestResult out; bool done = false;
+            m.p2pRegister(o, [&](const NestResult& r) { out = r; done = true; });
+            [&] { QTRY_VERIFY(done); }();
+            return out;
+        };
+        NestResult r = call(body("p2p-match-1", "ABCDEFGH2345JKLM"));
+        QVERIFY(r.ok); QCOMPARE(r.body.value("state").toString(), QStringLiteral("registered"));
+        QVERIFY(call(body("p2p-match-1", "ABCDEFGH2345JKLM")).ok);                        // idempotent
+        r = call(body("p2p-match-1", "ZZZZZZZZ2345JKLM"));
+        QCOMPARE(r.httpStatus, 409); QCOMPARE(r.upstreamCode, QStringLiteral("idempotency_conflict"));
+        r = call(body("p2p-match-2", "ABCDEFGH2345JKLM"));
+        QCOMPARE(r.httpStatus, 409); QCOMPARE(r.upstreamCode, QStringLiteral("code_conflict")); // codes never recycled
+        QJsonObject bad = body("p2p-match-3", "abcdef");
+        QCOMPARE(call(bad).httpStatus, 400);
+        bad = body("p2p-match-3", "ABCDEF"); bad["seed"] = "18446744073709551616";
+        QCOMPARE(call(bad).httpStatus, 400);
+        bad = body("p2p-match-3", "ABCDEF"); bad["seed"] = 5;
+        QCOMPARE(call(bad).httpStatus, 400);
+        bad = body("p2p-match-3", "ABCDEF"); bad["extra"] = 1;
+        QCOMPARE(call(bad).httpStatus, 400);
+        bad = body("p2p-match-3", "ABCDEF");
+        bad["players"] = QJsonArray{QJsonObject{{"playerId", a}, {"sessionPubKey", key('a')}}, QJsonObject{{"playerId", b}, {"sessionPubKey", key('a')}}};
+        QCOMPARE(call(bad).upstreamCode, QStringLiteral("invalid_players"));
+        m.p2pRegisterFailNext = 1; m.p2pRegisterFailStatus = 0;
+        r = call(body("p2p-match-4", "ABCDEFGH2345JKLN"));
+        QVERIFY(!r.ok); QCOMPARE(r.httpStatus, 0);
+    }
     void nestUrlAndLoopback() {
         QString out, err;
         // base URL: origin only; "/v1" accepted and stripped so routes are never doubled

@@ -267,7 +267,7 @@
     </message>
     <message>
         <source>時間到！</source>
-        <translation>Time's up!</translation>
+        <translation>Time&apos;s up!</translation>
     </message>
     <message>
         <source>遊戲結束</source>
@@ -404,7 +404,7 @@
     </message>
     <message>
         <source>已出局，無法使用道具</source>
-        <translation>You're out — items can't be used</translation>
+        <translation>You&apos;re out — items can&apos;t be used</translation>
     </message>
     <message>
         <source>網路延遲過大，道具未生效</source>
@@ -416,11 +416,11 @@
     </message>
     <message>
         <source>無法建立道具配置</source>
-        <translation>Couldn't prepare items</translation>
+        <translation>Couldn&apos;t prepare items</translation>
     </message>
     <message>
         <source>伺服器暫時無法準備你的道具，配對已取消。要重新排隊嗎？</source>
-        <translation>The server couldn't prepare your items right now, so matchmaking was cancelled. Queue again?</translation>
+        <translation>The server couldn&apos;t prepare your items right now, so matchmaking was cancelled. Queue again?</translation>
     </message>
     <message>
         <source>重新排隊</source>
@@ -623,6 +623,42 @@
         <source>結算上傳失敗：%1（未入帳）</source>
         <translation>Settlement upload failed: %1 (nothing credited)</translation>
     </message>
+    <message>
+        <source>連線後端失敗，可重試（不會重複扣道具）</source>
+        <translation>Could not reach the backend. You can retry (items won&apos;t be charged twice)</translation>
+    </message>
+    <message>
+        <source>道具數量不足，請調整配置</source>
+        <translation>Not enough items. Adjust your loadout</translation>
+    </message>
+    <message>
+        <source>對局登記已逾時，請重新配對</source>
+        <translation>The match registration expired. Pair again</translation>
+    </message>
+    <message>
+        <source>工作階段金鑰不符，請重新配對</source>
+        <translation>Session key mismatch. Pair again</translation>
+    </message>
+    <message>
+        <source>本場票證已申請過，請重新配對</source>
+        <translation>A ticket was already issued for this match. Pair again</translation>
+    </message>
+    <message>
+        <source>道具不支援，請更新 App</source>
+        <translation>Item not supported. Please update the app</translation>
+    </message>
+    <message>
+        <source>票證驗證失敗，請更新 App</source>
+        <translation>Ticket verification failed. Please update the app</translation>
+    </message>
+    <message>
+        <source>伺服器未登記此對局，道具停用</source>
+        <translation>The server did not register this match; items disabled</translation>
+    </message>
+    <message>
+        <source>後端拒絕票證申請</source>
+        <translation>The backend rejected the ticket request</translation>
+    </message>
 </context>
 <context>
     <name>NetClient</name>
@@ -730,6 +766,10 @@
         <source>%1（隊長）</source>
         <translation>%1 (leader)</translation>
     </message>
+    <message>
+        <source>P2P 工作階段金鑰無效</source>
+        <translation>Invalid P2P session key</translation>
+    </message>
 </context>
 <context>
     <name>P2PScreen</name>
@@ -812,6 +852,74 @@
     <message>
         <source>P2P 道具對戰使用標準 DAS/ARR，你的自訂設定僅用於其他模式</source>
         <translation>Item P2P matches use standard DAS/ARR; your custom settings apply only to other modes</translation>
+    </message>
+    <message>
+        <source>加速對手</source>
+        <translation>Speed up opponent</translation>
+    </message>
+    <message>
+        <source>減速自己</source>
+        <translation>Slow yourself</translation>
+    </message>
+    <message>
+        <source>遮蔽預覽</source>
+        <translation>Hide preview</translation>
+    </message>
+    <message>
+        <source>選擇本場道具</source>
+        <translation>Choose items for this match</translation>
+    </message>
+    <message>
+        <source>申請道具票證中…</source>
+        <translation>Requesting item ticket…</translation>
+    </message>
+    <message>
+        <source>已取得票證，連線對手中…</source>
+        <translation>Ticket received, connecting to opponent…</translation>
+    </message>
+    <message>
+        <source>無法開始道具對戰</source>
+        <translation>Cannot start the item match</translation>
+    </message>
+    <message>
+        <source>剩餘 %1 秒</source>
+        <translation>%1 s left</translation>
+    </message>
+    <message>
+        <source>擁有 %1</source>
+        <translation>Owned: %1</translation>
+    </message>
+    <message>
+        <source>減少</source>
+        <translation>Decrease</translation>
+    </message>
+    <message>
+        <source>增加</source>
+        <translation>Increase</translation>
+    </message>
+    <message>
+        <source>未選道具：本場仍會申請空票證（雙方必須都有票證）</source>
+        <translation>No items chosen: an empty ticket is still requested (both players need a ticket)</translation>
+    </message>
+    <message>
+        <source>時間到會自動以目前選擇申請票證</source>
+        <translation>When time runs out, your current choice is submitted</translation>
+    </message>
+    <message>
+        <source>確認道具</source>
+        <translation>Confirm items</translation>
+    </message>
+    <message>
+        <source>清空道具</source>
+        <translation>Clear items</translation>
+    </message>
+    <message>
+        <source>重試</source>
+        <translation>Retry</translation>
+    </message>
+    <message>
+        <source>放棄配對</source>
+        <translation>Leave pairing</translation>
     </message>
 </context>
 <context>
@@ -902,11 +1010,11 @@
     </message>
     <message>
         <source>對手的握手訊息無效（重複欄位）</source>
-        <translation>Opponent's handshake is invalid (duplicate fields)</translation>
+        <translation>Opponent&apos;s handshake is invalid (duplicate fields)</translation>
     </message>
     <message>
         <source>對手的握手訊息無效</source>
-        <translation>Opponent's handshake is invalid</translation>
+        <translation>Opponent&apos;s handshake is invalid</translation>
     </message>
     <message>
         <source>對手版本不同（%1 vs %2）</source>
@@ -918,11 +1026,11 @@
     </message>
     <message>
         <source>對手票證格式錯誤</source>
-        <translation>Opponent's ticket is malformed</translation>
+        <translation>Opponent&apos;s ticket is malformed</translation>
     </message>
     <message>
         <source>對手票證驗證失敗：%1</source>
-        <translation>Opponent's ticket failed verification: %1</translation>
+        <translation>Opponent&apos;s ticket failed verification: %1</translation>
     </message>
     <message>
         <source>票證種子與對局不符</source>
@@ -987,6 +1095,37 @@
     <message>
         <source>對戰結束</source>
         <translation>Match over</translation>
+    </message>
+    <message>
+        <source>等待對手準備（%1 秒）…</source>
+        <translation>Waiting for opponent to get ready (%1 s)…</translation>
+    </message>
+    <message>
+        <source>對手沒有道具票證：雙方都必須更新到最新版 App</source>
+        <translation>Opponent has no item ticket: both players must update to the latest app</translation>
+    </message>
+</context>
+<context>
+    <name>P2PTicketFlow</name>
+    <message>
+        <source>伺服器要求新版點對點協定，請更新 App 後再配對</source>
+        <translation>The server requires the new P2P protocol. Please update the app and pair again</translation>
+    </message>
+    <message>
+        <source>工作階段金鑰無效，請更新 App 後再配對</source>
+        <translation>Invalid session key. Please update the app and pair again</translation>
+    </message>
+    <message>
+        <source>後端暫時無法登記對局，請稍後重新建立房間</source>
+        <translation>The backend can&apos;t register the match right now. Create the room again later</translation>
+    </message>
+    <message>
+        <source>對手在登記期間離線，請重新配對</source>
+        <translation>Opponent went offline during registration. Pair again</translation>
+    </message>
+    <message>
+        <source>後端拒絕登記此對局，請重新建立房間</source>
+        <translation>The backend rejected this match. Create the room again</translation>
     </message>
 </context>
 <context>
@@ -1187,11 +1326,11 @@
     </message>
     <message>
         <source>此按鍵無法指定</source>
-        <translation>This key can't be assigned</translation>
+        <translation>This key can&apos;t be assigned</translation>
     </message>
     <message>
         <source>請按下「%1」的新按鍵（Esc 取消）</source>
-        <translation>Press a new key for "%1" (Esc to cancel)</translation>
+        <translation>Press a new key for &quot;%1&quot; (Esc to cancel)</translation>
     </message>
     <message>
         <source>返回</source>
@@ -1417,7 +1556,7 @@
         <translation>Shop</translation>
     </message>
     <message>
-        <source>%1 %2　寶石 %3</source>
+        <source>%1 %2&#x3000;寶石 %3</source>
         <translation>%1 %2 · Gems %3</translation>
     </message>
     <message>
@@ -1490,11 +1629,11 @@
     </message>
     <message>
         <source>以 %2 寶石購買「%1」？</source>
-        <translation>Buy "%1" for %2 gems?</translation>
+        <translation>Buy &quot;%1&quot; for %2 gems?</translation>
     </message>
     <message>
         <source>以 %2 %3購買「%1」？</source>
-        <translation>Buy "%1" for %2 %3?</translation>
+        <translation>Buy &quot;%1&quot; for %2 %3?</translation>
     </message>
     <message>
         <source>取消</source>

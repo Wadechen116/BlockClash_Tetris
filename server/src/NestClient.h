@@ -67,6 +67,9 @@ public:
     virtual void p2pVerified(const QJsonObject& body, NestCallback cb) = 0;
     // POST /internal/v1/p2p/reject {matchId, reason}
     virtual void p2pReject(const QString& matchId, const QString& reason, NestCallback cb) = 0;
+    // POST /internal/v1/p2p/matches/register {matchId,p2pCode,seed,rulesVersion,players:[{playerId,sessionPubKey}x2]}
+    //   -> {matchId,state,expiresAt}. 409 code_conflict (p2pCode ever used) / idempotency_conflict (matchId used).
+    virtual void p2pRegister(const QJsonObject& body, NestCallback cb) = 0;
     // POST /internal/v1/presence/heartbeat {serverId, sequence, connections, players:[{playerId,state}]}
     //   -> {serverId, sequence, acceptedAt, expiresAt, idempotent}. Lease TTL 30 s on the backend.
     virtual void presenceHeartbeat(const QJsonObject& body, NestCallback cb) = 0;
@@ -122,6 +125,7 @@ public:
     void p2pVerifications(NestCallback cb) override;
     void p2pVerified(const QJsonObject& body, NestCallback cb) override;
     void p2pReject(const QString& matchId, const QString& reason, NestCallback cb) override;
+    void p2pRegister(const QJsonObject& body, NestCallback cb) override;
     void presenceHeartbeat(const QJsonObject& body, NestCallback cb) override;
     void reserveMatch(const QJsonObject& body, NestCallback cb) override;
     void commitMatch(const QByteArray& body, NestCallback cb) override;
@@ -172,6 +176,7 @@ public:
     void p2pVerifications(NestCallback cb) override;
     void p2pVerified(const QJsonObject& body, NestCallback cb) override;
     void p2pReject(const QString& matchId, const QString& reason, NestCallback cb) override;
+    void p2pRegister(const QJsonObject& body, NestCallback cb) override;
     void presenceHeartbeat(const QJsonObject& body, NestCallback cb) override;
     void reserveMatch(const QJsonObject& body, NestCallback cb) override;
     void commitMatch(const QByteArray& body, NestCallback cb) override;
@@ -203,6 +208,16 @@ public:
     std::vector<QJsonObject> consumeLog;                 // every consume request body
     std::vector<QJsonObject> p2pVerdicts;                // bodies posted to verified/reject
     std::vector<QJsonObject> p2pQueue;                   // returned by p2pVerifications (one per call)
+    // P2P registration (backend p2p.service.ts register()): matchId -> canonical request + response
+    struct P2pRegistration { QJsonObject request; qint64 expiresAt = 0; };
+    std::map<QString, P2pRegistration> p2pRegistrations;
+    std::set<QString> p2pCodesUsed;                      // codes are never recycled by the backend
+    std::vector<QJsonObject> p2pRegisterLog;             // every register body
+    int p2pRegisterFailNext = 0;                         // next N register calls -> p2pRegisterFailStatus
+    int p2pRegisterFailStatus = 503;                     // 0 = transport failure
+    int p2pRegisterRetryAfterSec = -1;                   // Retry-After on injected failures (-1 none)
+    bool holdP2pRegister = false;                        // register replies are computed now but held
+    int releaseHeldP2pRegister();                        // delivers held register replies; returns how many
     qint64 coins(const QString& playerId) const;
     qint64 mmr(const QString& playerId) const;
     void setMmr(const QString& playerId, int mmr);
@@ -261,6 +276,7 @@ private:
     void fail(NestCallback cb, int status, const char* code, const char* message, const QString& route);
     const QString* accountOf(const QString& token) const;
     std::vector<std::pair<NestCallback, QJsonObject>> heldProfiles_;
+    std::vector<std::function<void()>> heldRegister_;
     std::map<QString, QString> tokenHashToAcc_;
     std::map<QString, Account> acc_;
     struct Purchase { QString sku; int qty; QJsonObject response; };

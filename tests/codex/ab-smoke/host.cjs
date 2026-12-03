@@ -4,15 +4,16 @@ const { createRequire } = require('node:module');
 const path = require('node:path');
 const fromBackend = createRequire(path.resolve(__dirname, '../../../backend/package.json'));
 fromBackend('reflect-metadata');
-const { Controller, Get, Module, UseGuards } = fromBackend('@nestjs/common');
+const { Controller, Get, Module, Req, UseGuards } = fromBackend('@nestjs/common');
 const { NestFactory } = fromBackend('@nestjs/core');
 const { Database } = require('../../../backend/dist/database');
 const { EconomyService } = require('../../../backend/dist/economy.service');
-const { InternalGuard, RateGuard } = require('../../../backend/dist/security');
+const { InternalGuard, PlayerGuard, RateGuard } = require('../../../backend/dist/security');
+const { AuthService } = require('../../../backend/dist/auth.service');
 const { configureHttp } = require('../../../backend/dist/http');
 const { OnlineController, OnlineEnabledGuard } = require('../../../backend/dist/online/online.controller');
 const { OnlineService } = require('../../../backend/dist/online/online.service');
-const { P2pInternalController } = require('../../../backend/dist/p2p/p2p.controller');
+const { P2pController, P2pInternalController } = require('../../../backend/dist/p2p/p2p.controller');
 const { P2pService } = require('../../../backend/dist/p2p/p2p.service');
 const { OnlineDatabase } = require('./online-db.cjs');
 const { LeaseDatabase } = require('./lease-db.cjs');
@@ -23,15 +24,30 @@ if (process.env.DATABASE_URL || process.env.TEST_DATABASE_URL) throw new Error('
 process.env.INTERNAL_API_KEY = 'ab-smoke-worker-key-not-for-production-20261202';
 process.env.ONLINE_RESERVATIONS_ENABLED = 'true';
 process.env.P2P_VERIFIER_LEASES_ENABLED = 'true';
-const online = new OnlineDatabase(), lease = new LeaseDatabase();
+const enrollment = process.env.BC_AB_P2P_ENROLLMENT === '1';
+if (enrollment && process.env.BC_AB_REPLAY_ARTIFACT) throw new Error('Select enrollment or replay seed, not both.');
+const { EnrollmentDatabase } = require('../p2p-positive/enrollment-db.cjs');
+const online = new OnlineDatabase(), lease = enrollment ? new EnrollmentDatabase() : new LeaseDatabase();
+if (process.env.BC_AB_REPLAY_ARTIFACT) {
+  const { readFileSync } = require('node:fs');
+  const { seedReplay } = require('../p2p-positive/seed.cjs');
+  seedReplay(lease, JSON.parse(readFileSync(process.env.BC_AB_REPLAY_ARTIFACT, 'utf8')));
+}
 
 class OnlineWireModule {}
 Module({ controllers: [OnlineController], providers: [
   { provide: Database, useValue: online }, OnlineService, InternalGuard, RateGuard, OnlineEnabledGuard,
 ] })(OnlineWireModule);
 class LeaseWireModule {}
-Module({ controllers: [P2pInternalController], providers: [
-  { provide: Database, useValue: lease }, EconomyService, P2pService, InternalGuard, RateGuard,
+class FixtureProfile {
+  profile(request) { return { profile: request.player }; }
+}
+Controller('v1')(FixtureProfile);
+UseGuards(RateGuard, PlayerGuard)(FixtureProfile);
+Get('profile')(FixtureProfile.prototype, 'profile', Object.getOwnPropertyDescriptor(FixtureProfile.prototype, 'profile'));
+Req()(FixtureProfile.prototype, 'profile', 0);
+Module({ controllers: [P2pInternalController, ...(enrollment ? [P2pController, FixtureProfile] : [])], providers: [
+  { provide: Database, useValue: lease }, EconomyService, P2pService, InternalGuard, RateGuard, AuthService, PlayerGuard,
 ] })(LeaseWireModule);
 
 class FixtureState {

@@ -623,6 +623,42 @@
         <source>結算完成：本場獲得 +%1 遊戲幣</source>
         <translation>สรุปผลแล้ว: ได้รับ +%1 เหรียญ</translation>
     </message>
+    <message>
+        <source>連線後端失敗，可重試（不會重複扣道具）</source>
+        <translation>เชื่อมต่อแบ็กเอนด์ไม่ได้ ลองใหม่ได้ (ไอเท็มจะไม่ถูกหักซ้ำ)</translation>
+    </message>
+    <message>
+        <source>道具數量不足，請調整配置</source>
+        <translation>ไอเท็มไม่พอ โปรดปรับชุดไอเท็ม</translation>
+    </message>
+    <message>
+        <source>對局登記已逾時，請重新配對</source>
+        <translation>การลงทะเบียนแมตช์หมดเวลา โปรดจับคู่ใหม่</translation>
+    </message>
+    <message>
+        <source>工作階段金鑰不符，請重新配對</source>
+        <translation>คีย์เซสชันไม่ตรงกัน โปรดจับคู่ใหม่</translation>
+    </message>
+    <message>
+        <source>本場票證已申請過，請重新配對</source>
+        <translation>แมตช์นี้ขอตั๋วไปแล้ว โปรดจับคู่ใหม่</translation>
+    </message>
+    <message>
+        <source>道具不支援，請更新 App</source>
+        <translation>ไม่รองรับไอเท็มนี้ โปรดอัปเดตแอป</translation>
+    </message>
+    <message>
+        <source>票證驗證失敗，請更新 App</source>
+        <translation>ตรวจสอบตั๋วไม่ผ่าน โปรดอัปเดตแอป</translation>
+    </message>
+    <message>
+        <source>伺服器未登記此對局，道具停用</source>
+        <translation>เซิร์ฟเวอร์ไม่ได้ลงทะเบียนแมตช์นี้ ปิดใช้ไอเท็ม</translation>
+    </message>
+    <message>
+        <source>後端拒絕票證申請</source>
+        <translation>แบ็กเอนด์ปฏิเสธคำขอตั๋ว</translation>
+    </message>
 </context>
 <context>
     <name>NetClient</name>
@@ -730,6 +766,10 @@
         <source>新帳號贈送 %1 %2・完成線上對戰：勝 %3、其他 %4（目前暫定規則）</source>
         <translation>บัญชีใหม่ได้รับ %1 %2 · แมตช์ออนไลน์: ชนะได้ %3 นอกนั้นได้ %4 (กติกาชั่วคราว)</translation>
     </message>
+    <message>
+        <source>P2P 工作階段金鑰無效</source>
+        <translation>คีย์เซสชัน P2P ไม่ถูกต้อง</translation>
+    </message>
 </context>
 <context>
     <name>P2PScreen</name>
@@ -812,6 +852,74 @@
     <message>
         <source>P2P 道具對戰使用標準 DAS/ARR，你的自訂設定僅用於其他模式</source>
         <translation>การแข่ง P2P แบบใช้ไอเทมใช้ DAS/ARR มาตรฐาน การตั้งค่าของคุณใช้กับโหมดอื่นเท่านั้น</translation>
+    </message>
+    <message>
+        <source>加速對手</source>
+        <translation>เร่งความเร็วคู่แข่ง</translation>
+    </message>
+    <message>
+        <source>減速自己</source>
+        <translation>ชะลอตัวเอง</translation>
+    </message>
+    <message>
+        <source>遮蔽預覽</source>
+        <translation>บังตัวอย่าง</translation>
+    </message>
+    <message>
+        <source>選擇本場道具</source>
+        <translation>เลือกไอเท็มสำหรับแมตช์นี้</translation>
+    </message>
+    <message>
+        <source>申請道具票證中…</source>
+        <translation>กำลังขอตั๋วไอเท็ม…</translation>
+    </message>
+    <message>
+        <source>已取得票證，連線對手中…</source>
+        <translation>ได้รับตั๋วแล้ว กำลังเชื่อมต่อคู่แข่ง…</translation>
+    </message>
+    <message>
+        <source>無法開始道具對戰</source>
+        <translation>ไม่สามารถเริ่มแมตช์ไอเท็มได้</translation>
+    </message>
+    <message>
+        <source>剩餘 %1 秒</source>
+        <translation>เหลือ %1 วินาที</translation>
+    </message>
+    <message>
+        <source>擁有 %1</source>
+        <translation>มี %1</translation>
+    </message>
+    <message>
+        <source>減少</source>
+        <translation>ลด</translation>
+    </message>
+    <message>
+        <source>增加</source>
+        <translation>เพิ่ม</translation>
+    </message>
+    <message>
+        <source>未選道具：本場仍會申請空票證（雙方必須都有票證）</source>
+        <translation>ไม่ได้เลือกไอเท็ม: ยังคงขอตั๋วว่าง (ผู้เล่นทั้งสองต้องมีตั๋ว)</translation>
+    </message>
+    <message>
+        <source>時間到會自動以目前選擇申請票證</source>
+        <translation>เมื่อหมดเวลา จะส่งตัวเลือกปัจจุบันโดยอัตโนมัติ</translation>
+    </message>
+    <message>
+        <source>確認道具</source>
+        <translation>ยืนยันไอเท็ม</translation>
+    </message>
+    <message>
+        <source>清空道具</source>
+        <translation>ล้างไอเท็ม</translation>
+    </message>
+    <message>
+        <source>重試</source>
+        <translation>ลองใหม่</translation>
+    </message>
+    <message>
+        <source>放棄配對</source>
+        <translation>ยกเลิกการจับคู่</translation>
     </message>
 </context>
 <context>
@@ -987,6 +1095,37 @@
     <message>
         <source>對手輸入超前過多</source>
         <translation>อินพุตของฝ่ายตรงข้ามล้ำหน้าเกินไป</translation>
+    </message>
+    <message>
+        <source>等待對手準備（%1 秒）…</source>
+        <translation>รอคู่แข่งพร้อม (%1 วินาที)…</translation>
+    </message>
+    <message>
+        <source>對手沒有道具票證：雙方都必須更新到最新版 App</source>
+        <translation>คู่แข่งไม่มีตั๋วไอเท็ม: ผู้เล่นทั้งสองต้องอัปเดตแอปเป็นเวอร์ชันล่าสุด</translation>
+    </message>
+</context>
+<context>
+    <name>P2PTicketFlow</name>
+    <message>
+        <source>伺服器要求新版點對點協定，請更新 App 後再配對</source>
+        <translation>เซิร์ฟเวอร์ต้องการโปรโตคอล P2P ใหม่ โปรดอัปเดตแอปแล้วจับคู่ใหม่</translation>
+    </message>
+    <message>
+        <source>工作階段金鑰無效，請更新 App 後再配對</source>
+        <translation>คีย์เซสชันไม่ถูกต้อง โปรดอัปเดตแอปแล้วจับคู่ใหม่</translation>
+    </message>
+    <message>
+        <source>後端暫時無法登記對局，請稍後重新建立房間</source>
+        <translation>แบ็กเอนด์ยังลงทะเบียนแมตช์ไม่ได้ โปรดสร้างห้องใหม่ภายหลัง</translation>
+    </message>
+    <message>
+        <source>對手在登記期間離線，請重新配對</source>
+        <translation>คู่แข่งออฟไลน์ระหว่างลงทะเบียน โปรดจับคู่ใหม่</translation>
+    </message>
+    <message>
+        <source>後端拒絕登記此對局，請重新建立房間</source>
+        <translation>แบ็กเอนด์ปฏิเสธการลงทะเบียนแมตช์ โปรดสร้างห้องใหม่</translation>
     </message>
 </context>
 <context>
@@ -1191,7 +1330,7 @@
     </message>
     <message>
         <source>請按下「%1」的新按鍵（Esc 取消）</source>
-        <translation>กดปุ่มใหม่สำหรับ "%1" (Esc เพื่อยกเลิก)</translation>
+        <translation>กดปุ่มใหม่สำหรับ &quot;%1&quot; (Esc เพื่อยกเลิก)</translation>
     </message>
     <message>
         <source>返回</source>
@@ -1445,7 +1584,7 @@
         <translation>ร้านค้า</translation>
     </message>
     <message>
-        <source>%1 %2　寶石 %3</source>
+        <source>%1 %2&#x3000;寶石 %3</source>
         <translation>%1 %2 · เพชร %3</translation>
     </message>
     <message>
@@ -1522,11 +1661,11 @@
     </message>
     <message>
         <source>以 %2 寶石購買「%1」？</source>
-        <translation>ซื้อ "%1" ด้วย %2 เพชรไหม?</translation>
+        <translation>ซื้อ &quot;%1&quot; ด้วย %2 เพชรไหม?</translation>
     </message>
     <message>
         <source>以 %2 %3購買「%1」？</source>
-        <translation>ซื้อ "%1" ด้วย %2 %3 ไหม?</translation>
+        <translation>ซื้อ &quot;%1&quot; ด้วย %2 %3 ไหม?</translation>
     </message>
     <message>
         <source>取消</source>

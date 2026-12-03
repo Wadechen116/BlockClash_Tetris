@@ -1,3 +1,4 @@
+#include <QElapsedTimer>
 // Integration tests over real QWebSocket connections to an in-process Server (mock backend):
 // hello -> shop -> buy (idempotent) -> equip -> queue 2 players -> match_found -> inputs ->
 // match_end + settlement + replay verification; reconnect/resume; reconnect timeout; malformed
@@ -789,7 +790,227 @@ private slots:
         QVERIFY(QString::fromUtf8(server->metricsText()).contains(QStringLiteral("blockclash_settlements_unspooled 1")));
     }
 
+    static QString spk(char fill) {   // canonical base64url raw32 session key
+        return QString::fromLatin1(QByteArray(32, fill).toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+    }
+    // host offers, guest joins; returns the room code
+    QString p2pPair(Client& h, Client& j, const QString& hk, const QString& jk) {
+        h.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_offer")}, {QStringLiteral("port"), 7777}, {QStringLiteral("sessionPubKey"), hk}});
+        auto room = h.waitFor(QStringLiteral("p2p_room"));
+        if (!room) return {};
+        const QString code = room->value(QStringLiteral("code")).toString();
+        j.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_join")}, {QStringLiteral("code"), code}, {QStringLiteral("port"), 8888},
+                 {QStringLiteral("sessionPubKey"), jk}, {QStringLiteral("rid"), QStringLiteral("j1")}});
+        return code;
+    }
+
     void p2pSignaling() {
+        Client h(url), j(url);
+        QVERIFY(h.waitConnected() && j.waitConnected());
+        const QString hostId = h.hello(QStringLiteral("Host")).value(QStringLiteral("playerId")).toString();
+        const QString guestId = j.hello(QStringLiteral("Joiner")).value(QStringLiteral("playerId")).toString();
+        const QString code = p2pPair(h, j, spk('a'), spk('b'));
+        QVERIFY(!code.isEmpty());
+        auto pj = j.waitFor(QStringLiteral("p2p_peer"));
+        auto ph = h.waitFor(QStringLiteral("p2p_peer"));
+        QVERIFY(pj && ph);
+        QCOMPARE(pj->value(QStringLiteral("rid")).toString(), QStringLiteral("j1"));
+        QCOMPARE(pj->value(QStringLiteral("port")).toInt(), 7777);
+        QCOMPARE(ph->value(QStringLiteral("port")).toInt(), 8888);
+        QVERIFY(!pj->value(QStringLiteral("host")).toBool());
+        QVERIFY(ph->value(QStringLiteral("host")).toBool());
+        QCOMPARE(pj->value(QStringLiteral("seed")).toString(), ph->value(QStringLiteral("seed")).toString());
+        // registration: exactly one register call, host first, authenticated ids + offered keys
+        QCOMPARE(nest->p2pRegisterLog.size(), size_t(1));
+        const QJsonObject reg = nest->p2pRegisterLog[0];
+        const QString matchId = reg.value(QStringLiteral("matchId")).toString(), p2pCode = reg.value(QStringLiteral("p2pCode")).toString();
+        QVERIFY(matchId.startsWith(QStringLiteral("p2p-")));
+        QCOMPARE(p2pCode.size(), 16);
+        QVERIFY(p2pCode != code);   // the typed room code is never registered (backend codes are not recycled)
+        QCOMPARE(reg.value(QStringLiteral("seed")).toString(), pj->value(QStringLiteral("seed")).toString());
+        QCOMPARE(reg.value(QStringLiteral("rulesVersion")).toString(), QStringLiteral("bc-rules-1"));
+        const QJsonArray pl = reg.value(QStringLiteral("players")).toArray();
+        QCOMPARE(pl[0].toObject(), (QJsonObject{{QStringLiteral("playerId"), hostId}, {QStringLiteral("sessionPubKey"), spk('a')}}));
+        QCOMPARE(pl[1].toObject(), (QJsonObject{{QStringLiteral("playerId"), guestId}, {QStringLiteral("sessionPubKey"), spk('b')}}));
+        for (const auto& pe : {*pj, *ph}) {
+            QCOMPARE(pe.value(QStringLiteral("matchId")).toString(), matchId);
+            QCOMPARE(pe.value(QStringLiteral("p2pCode")).toString(), p2pCode);
+            QCOMPARE(pe.value(QStringLiteral("expiresAt")).toInteger(), nest->p2pRegistrations.at(matchId).expiresAt);
+        }
+        j.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_join")}, {QStringLiteral("code"), code}, {QStringLiteral("sessionPubKey"), spk('c')}});
+        QVERIFY(j.waitError(QStringLiteral("code_not_found")));   // single use
+    }
+
+    void p2pSessionKeyRequired() {
+        Client h(url), j(url);
+        QVERIFY(h.waitConnected() && j.waitConnected());
+        h.hello(QStringLiteral("Host"));
+        j.hello(QStringLiteral("Joiner"));
+        h.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_offer")}});
+        QVERIFY(h.waitError(QStringLiteral("session_key_required")));
+        QVERIFY(!h.closed);
+        h.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_offer")}, {QStringLiteral("sessionPubKey"), spk('a')}});
+        auto room = h.waitFor(QStringLiteral("p2p_room"));
+        QVERIFY(room);
+        const QString code = room->value(QStringLiteral("code")).toString();
+        j.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_join")}, {QStringLiteral("code"), code}});
+        QVERIFY(j.waitError(QStringLiteral("session_key_required")));
+        // malformed keys are protocol violations: padded, wrong length, same as host
+        for (const QString& bad : {spk('b') + QStringLiteral("="), spk('b').left(42), spk('a')}) {
+            j.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_join")}, {QStringLiteral("code"), code}, {QStringLiteral("sessionPubKey"), bad}});
+            QVERIFY(j.waitError(QStringLiteral("bad_request")));
+        }
+        QVERIFY(nest->p2pRegisterLog.empty());
+        j.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_join")}, {QStringLiteral("code"), code}, {QStringLiteral("sessionPubKey"), spk('b')}});
+        QVERIFY(j.waitFor(QStringLiteral("p2p_peer")));   // room still open after rejected joins
+    }
+
+    void p2pRegisterConflictRetriesWithFreshCode() {
+        Client h(url), j(url);
+        QVERIFY(h.waitConnected() && j.waitConnected());
+        h.hello(QStringLiteral("Host"));
+        j.hello(QStringLiteral("Joiner"));
+        nest->p2pRegisterFailNext = 1;
+        nest->p2pRegisterFailStatus = 409;   // code_conflict
+        QVERIFY(!p2pPair(h, j, spk('a'), spk('b')).isEmpty());
+        auto pj = j.waitFor(QStringLiteral("p2p_peer"));
+        QVERIFY(pj && h.waitFor(QStringLiteral("p2p_peer")));
+        QCOMPARE(nest->p2pRegisterLog.size(), size_t(2));
+        QVERIFY(nest->p2pRegisterLog[0].value(QStringLiteral("p2pCode")) != nest->p2pRegisterLog[1].value(QStringLiteral("p2pCode")));
+        for (const char* k : {"matchId", "seed", "players", "rulesVersion"})   // one registration identity per pairing
+            QCOMPARE(nest->p2pRegisterLog[0].value(QLatin1String(k)), nest->p2pRegisterLog[1].value(QLatin1String(k)));
+        QCOMPARE(pj->value(QStringLiteral("p2pCode")), nest->p2pRegisterLog[1].value(QStringLiteral("p2pCode")));
+    }
+
+    void p2pRegisterConflictExhausted() {
+        Client h(url), j(url);
+        QVERIFY(h.waitConnected() && j.waitConnected());
+        h.hello(QStringLiteral("Host"));
+        j.hello(QStringLiteral("Joiner"));
+        nest->p2pRegisterFailNext = 3;
+        nest->p2pRegisterFailStatus = 409;
+        QVERIFY(!p2pPair(h, j, spk('a'), spk('b')).isEmpty());
+        auto ej = j.waitError(QStringLiteral("p2p_unavailable")), eh = h.waitError(QStringLiteral("p2p_unavailable"));
+        QVERIFY(ej && eh);
+        QCOMPARE(ej->value(QStringLiteral("msg")).toString(), QStringLiteral("rejected"));
+        QCOMPARE(ej->value(QStringLiteral("rid")).toString(), QStringLiteral("j1"));
+        QCOMPARE(eh->value(QStringLiteral("msg")).toString(), QStringLiteral("rejected"));
+        QCOMPARE(nest->p2pRegisterLog.size(), size_t(3));
+        QVERIFY(!j.waitFor(QStringLiteral("p2p_peer"), 300) && !h.waitFor(QStringLiteral("p2p_peer"), 10));
+    }
+
+    // uncertain outcomes (5xx / transport / timeout) resend the byte-identical body, then succeed
+    void p2pRegisterUncertainThenSuccess() {
+        for (int status : {503, 0}) {
+            Client h(url), j(url);
+            QVERIFY(h.waitConnected() && j.waitConnected());
+            h.hello(QStringLiteral("Host"));
+            j.hello(QStringLiteral("Joiner"));
+            nest->p2pRegisterFailNext = 1;
+            nest->p2pRegisterFailStatus = status;
+            const size_t before = nest->p2pRegisterLog.size();
+            QVERIFY(!p2pPair(h, j, spk('a'), spk('b')).isEmpty());
+            auto pj = j.waitFor(QStringLiteral("p2p_peer"));
+            QVERIFY(pj && h.waitFor(QStringLiteral("p2p_peer")));
+            QCOMPARE(nest->p2pRegisterLog.size(), before + 2);
+            QCOMPARE(nest->p2pRegisterLog[before], nest->p2pRegisterLog[before + 1]);   // same request
+            QCOMPARE(pj->value(QStringLiteral("p2pCode")), nest->p2pRegisterLog[before].value(QStringLiteral("p2pCode")));
+        }
+    }
+
+    void p2pRegisterUpstreamFailureRetryable() {
+        for (int status : {503, 0}) {
+            Client h(url), j(url);
+            QVERIFY(h.waitConnected() && j.waitConnected());
+            h.hello(QStringLiteral("Host"));
+            j.hello(QStringLiteral("Joiner"));
+            nest->p2pRegisterFailNext = 3;
+            nest->p2pRegisterFailStatus = status;
+            const size_t before = nest->p2pRegisterLog.size();
+            QVERIFY(!p2pPair(h, j, spk('a'), spk('b')).isEmpty());
+            auto ej = j.waitError(QStringLiteral("p2p_unavailable")), eh = h.waitError(QStringLiteral("p2p_unavailable"));
+            QVERIFY(ej && eh);
+            QCOMPARE(ej->value(QStringLiteral("msg")).toString(), QStringLiteral("retryable"));
+            QCOMPARE(eh->value(QStringLiteral("msg")).toString(), QStringLiteral("retryable"));
+            QCOMPARE(nest->p2pRegisterLog.size(), before + 3);   // bounded: 3 identical sends
+            QCOMPARE(nest->p2pRegisterLog[before], nest->p2pRegisterLog[before + 2]);
+            QVERIFY(!j.waitFor(QStringLiteral("p2p_peer"), 300));
+        }
+    }
+
+    void p2pRegisterHonorsRetryAfterAndDisconnectInBackoff() {
+        Client h(url), j(url);
+        QVERIFY(h.waitConnected() && j.waitConnected());
+        h.hello(QStringLiteral("Host"));
+        j.hello(QStringLiteral("Joiner"));
+        nest->p2pRegisterFailNext = 1;
+        nest->p2pRegisterFailStatus = 503;
+        nest->p2pRegisterRetryAfterSec = 2;
+        QVERIFY(!p2pPair(h, j, spk('a'), spk('b')).isEmpty());
+        QVERIFY(QTest::qWaitFor([&] { return nest->p2pRegisterLog.size() == 1; }, 5000));
+        QTest::qWait(1000);
+        QCOMPARE(nest->p2pRegisterLog.size(), size_t(1));   // not earlier than Retry-After
+        h.ws.close();                                        // disconnect during backoff
+        auto ej = j.waitError(QStringLiteral("p2p_unavailable"));
+        QVERIFY(ej);
+        QCOMPARE(ej->value(QStringLiteral("msg")).toString(), QStringLiteral("peer_disconnected"));
+        QTest::qWait(1800);
+        QCOMPARE(nest->p2pRegisterLog.size(), size_t(1));   // cancelled timer never resends
+        QVERIFY(!j.waitFor(QStringLiteral("p2p_peer"), 200));
+    }
+
+    void p2pRegisterRetryAfterResendsAfterDelay() {
+        Client h(url), j(url);
+        QVERIFY(h.waitConnected() && j.waitConnected());
+        h.hello(QStringLiteral("Host"));
+        j.hello(QStringLiteral("Joiner"));
+        nest->p2pRegisterFailNext = 1;
+        nest->p2pRegisterFailStatus = 429;
+        nest->p2pRegisterRetryAfterSec = 1;
+        QElapsedTimer t; t.start();
+        QVERIFY(!p2pPair(h, j, spk('a'), spk('b')).isEmpty());
+        QVERIFY(j.waitFor(QStringLiteral("p2p_peer")));
+        QVERIFY(t.elapsed() >= 1000);
+        QCOMPARE(nest->p2pRegisterLog.size(), size_t(2));
+        QCOMPARE(nest->p2pRegisterLog[0], nest->p2pRegisterLog[1]);
+    }
+
+    void p2pHostDisconnectDuringRegister() {
+        Client h(url), j(url);
+        QVERIFY(h.waitConnected() && j.waitConnected());
+        h.hello(QStringLiteral("Host"));
+        j.hello(QStringLiteral("Joiner"));
+        nest->holdP2pRegister = true;
+        QVERIFY(!p2pPair(h, j, spk('a'), spk('b')).isEmpty());
+        QVERIFY(QTest::qWaitFor([&] { return nest->p2pRegisterLog.size() == 1; }, 5000));
+        h.ws.close();
+        auto ej = j.waitError(QStringLiteral("p2p_unavailable"));
+        QVERIFY(ej);
+        QCOMPARE(ej->value(QStringLiteral("msg")).toString(), QStringLiteral("peer_disconnected"));
+        QCOMPARE(nest->releaseHeldP2pRegister(), 1);   // late 200 must not produce a p2p_peer
+        QVERIFY(!j.waitFor(QStringLiteral("p2p_peer"), 500));
+    }
+
+    void p2pGuestDisconnectDuringRegister() {
+        Client h(url), j(url);
+        QVERIFY(h.waitConnected() && j.waitConnected());
+        h.hello(QStringLiteral("Host"));
+        j.hello(QStringLiteral("Joiner"));
+        nest->holdP2pRegister = true;
+        QVERIFY(!p2pPair(h, j, spk('a'), spk('b')).isEmpty());
+        QVERIFY(QTest::qWaitFor([&] { return nest->p2pRegisterLog.size() == 1; }, 5000));
+        j.ws.close();
+        auto eh = h.waitError(QStringLiteral("p2p_unavailable"));
+        QVERIFY(eh);
+        QCOMPARE(eh->value(QStringLiteral("msg")).toString(), QStringLiteral("peer_disconnected"));
+        QCOMPARE(nest->releaseHeldP2pRegister(), 1);
+        QVERIFY(!h.waitFor(QStringLiteral("p2p_peer"), 500));
+    }
+
+    void p2pLegacySignalingWithoutRegistration() {
+        Config c;
+        c.p2pRegister = false;
+        startServer(c);
         Client h(url), j(url);
         QVERIFY(h.waitConnected() && j.waitConnected());
         h.hello(QStringLiteral("Host"));
@@ -797,18 +1018,11 @@ private slots:
         h.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_offer")}, {QStringLiteral("port"), 7777}});
         auto room = h.waitFor(QStringLiteral("p2p_room"));
         QVERIFY(room);
-        const QString code = room->value(QStringLiteral("code")).toString();
-        j.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_join")}, {QStringLiteral("code"), code}, {QStringLiteral("port"), 8888}});
+        j.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_join")}, {QStringLiteral("code"), room->value(QStringLiteral("code"))}});
         auto pj = j.waitFor(QStringLiteral("p2p_peer"));
-        auto ph = h.waitFor(QStringLiteral("p2p_peer"));
-        QVERIFY(pj && ph);
-        QCOMPARE(pj->value(QStringLiteral("port")).toInt(), 7777);
-        QCOMPARE(ph->value(QStringLiteral("port")).toInt(), 8888);
-        QVERIFY(!pj->value(QStringLiteral("host")).toBool());
-        QVERIFY(ph->value(QStringLiteral("host")).toBool());
-        QCOMPARE(pj->value(QStringLiteral("seed")).toString(), ph->value(QStringLiteral("seed")).toString());
-        j.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_join")}, {QStringLiteral("code"), code}});
-        QVERIFY(j.waitError(QStringLiteral("code_not_found")));   // single use
+        QVERIFY(pj && h.waitFor(QStringLiteral("p2p_peer")));
+        QVERIFY(!pj->contains(QStringLiteral("matchId")) && !pj->contains(QStringLiteral("p2pCode")));
+        QVERIFY(nest->p2pRegisterLog.empty());
     }
 
     void p2pCodeExpires() {
@@ -819,10 +1033,12 @@ private slots:
         QVERIFY(h.waitConnected() && j.waitConnected());
         h.hello(QStringLiteral("Host"));
         j.hello(QStringLiteral("Joiner"));
-        h.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_offer")}, {QStringLiteral("code"), QStringLiteral("ABCDEF")}});
+        h.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_offer")}, {QStringLiteral("code"), QStringLiteral("ABCDEF")},
+                 {QStringLiteral("sessionPubKey"), spk('a')}});
         QVERIFY(h.waitFor(QStringLiteral("p2p_room")));
         QTest::qWait(5500);
-        j.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_join")}, {QStringLiteral("code"), QStringLiteral("ABCDEF")}});
+        j.sendJ({{QStringLiteral("t"), QStringLiteral("p2p_join")}, {QStringLiteral("code"), QStringLiteral("ABCDEF")},
+                 {QStringLiteral("sessionPubKey"), spk('b')}});
         QVERIFY(j.waitError(QStringLiteral("code_not_found")));
     }
 

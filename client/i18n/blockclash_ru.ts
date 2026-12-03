@@ -623,6 +623,42 @@
         <source>結算完成：本場獲得 +%1 遊戲幣</source>
         <translation>Рассчитано: получено монет: +%1</translation>
     </message>
+    <message>
+        <source>連線後端失敗，可重試（不會重複扣道具）</source>
+        <translation>Не удалось связаться с сервером. Можно повторить (предметы не спишутся дважды)</translation>
+    </message>
+    <message>
+        <source>道具數量不足，請調整配置</source>
+        <translation>Недостаточно предметов. Измените набор</translation>
+    </message>
+    <message>
+        <source>對局登記已逾時，請重新配對</source>
+        <translation>Регистрация матча истекла. Подберите пару заново</translation>
+    </message>
+    <message>
+        <source>工作階段金鑰不符，請重新配對</source>
+        <translation>Ключ сеанса не совпадает. Подберите пару заново</translation>
+    </message>
+    <message>
+        <source>本場票證已申請過，請重新配對</source>
+        <translation>Билет на этот матч уже выдан. Подберите пару заново</translation>
+    </message>
+    <message>
+        <source>道具不支援，請更新 App</source>
+        <translation>Предмет не поддерживается. Обновите приложение</translation>
+    </message>
+    <message>
+        <source>票證驗證失敗，請更新 App</source>
+        <translation>Билет не прошёл проверку. Обновите приложение</translation>
+    </message>
+    <message>
+        <source>伺服器未登記此對局，道具停用</source>
+        <translation>Сервер не зарегистрировал матч; предметы отключены</translation>
+    </message>
+    <message>
+        <source>後端拒絕票證申請</source>
+        <translation>Сервер отклонил запрос билета</translation>
+    </message>
 </context>
 <context>
     <name>NetClient</name>
@@ -730,6 +766,10 @@
         <source>新帳號贈送 %1 %2・完成線上對戰：勝 %3、其他 %4（目前暫定規則）</source>
         <translation>Новым аккаунтам: %1 %2 · Онлайн-матч: победа %3, иначе %4 (предварительные правила)</translation>
     </message>
+    <message>
+        <source>P2P 工作階段金鑰無效</source>
+        <translation>Недействительный ключ сеанса P2P</translation>
+    </message>
 </context>
 <context>
     <name>P2PScreen</name>
@@ -812,6 +852,74 @@
     <message>
         <source>P2P 道具對戰使用標準 DAS/ARR，你的自訂設定僅用於其他模式</source>
         <translation>В P2P-матчах с предметами используются стандартные DAS/ARR; ваши настройки действуют только в других режимах</translation>
+    </message>
+    <message>
+        <source>加速對手</source>
+        <translation>Ускорить соперника</translation>
+    </message>
+    <message>
+        <source>減速自己</source>
+        <translation>Замедлить себя</translation>
+    </message>
+    <message>
+        <source>遮蔽預覽</source>
+        <translation>Скрыть превью</translation>
+    </message>
+    <message>
+        <source>選擇本場道具</source>
+        <translation>Выберите предметы на матч</translation>
+    </message>
+    <message>
+        <source>申請道具票證中…</source>
+        <translation>Запрос билета на предметы…</translation>
+    </message>
+    <message>
+        <source>已取得票證，連線對手中…</source>
+        <translation>Билет получен, подключение к сопернику…</translation>
+    </message>
+    <message>
+        <source>無法開始道具對戰</source>
+        <translation>Не удаётся начать матч с предметами</translation>
+    </message>
+    <message>
+        <source>剩餘 %1 秒</source>
+        <translation>Осталось %1 с</translation>
+    </message>
+    <message>
+        <source>擁有 %1</source>
+        <translation>В наличии: %1</translation>
+    </message>
+    <message>
+        <source>減少</source>
+        <translation>Меньше</translation>
+    </message>
+    <message>
+        <source>增加</source>
+        <translation>Больше</translation>
+    </message>
+    <message>
+        <source>未選道具：本場仍會申請空票證（雙方必須都有票證）</source>
+        <translation>Предметы не выбраны: будет запрошен пустой билет (билет нужен обоим)</translation>
+    </message>
+    <message>
+        <source>時間到會自動以目前選擇申請票證</source>
+        <translation>По истечении времени текущий выбор отправится автоматически</translation>
+    </message>
+    <message>
+        <source>確認道具</source>
+        <translation>Подтвердить</translation>
+    </message>
+    <message>
+        <source>清空道具</source>
+        <translation>Очистить</translation>
+    </message>
+    <message>
+        <source>重試</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>放棄配對</source>
+        <translation>Отменить подбор</translation>
     </message>
 </context>
 <context>
@@ -987,6 +1095,37 @@
     <message>
         <source>對手輸入超前過多</source>
         <translation>Ввод соперника слишком опережает</translation>
+    </message>
+    <message>
+        <source>等待對手準備（%1 秒）…</source>
+        <translation>Ожидание готовности соперника (%1 с)…</translation>
+    </message>
+    <message>
+        <source>對手沒有道具票證：雙方都必須更新到最新版 App</source>
+        <translation>У соперника нет билета: оба игрока должны обновить приложение</translation>
+    </message>
+</context>
+<context>
+    <name>P2PTicketFlow</name>
+    <message>
+        <source>伺服器要求新版點對點協定，請更新 App 後再配對</source>
+        <translation>Сервер требует новый протокол P2P. Обновите приложение и подберите пару снова</translation>
+    </message>
+    <message>
+        <source>工作階段金鑰無效，請更新 App 後再配對</source>
+        <translation>Недействительный ключ сеанса. Обновите приложение и подберите пару снова</translation>
+    </message>
+    <message>
+        <source>後端暫時無法登記對局，請稍後重新建立房間</source>
+        <translation>Сервер временно не может зарегистрировать матч. Создайте комнату позже</translation>
+    </message>
+    <message>
+        <source>對手在登記期間離線，請重新配對</source>
+        <translation>Соперник отключился во время регистрации. Подберите пару заново</translation>
+    </message>
+    <message>
+        <source>後端拒絕登記此對局，請重新建立房間</source>
+        <translation>Сервер отклонил регистрацию матча. Создайте комнату заново</translation>
     </message>
 </context>
 <context>
@@ -1445,7 +1584,7 @@
         <translation>Магазин</translation>
     </message>
     <message>
-        <source>%1 %2　寶石 %3</source>
+        <source>%1 %2&#x3000;寶石 %3</source>
         <translation>%1 %2 · Кристаллы %3</translation>
     </message>
     <message>

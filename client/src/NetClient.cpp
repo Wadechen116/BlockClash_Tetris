@@ -217,8 +217,14 @@ void NetClient::cancelQueue() {
 void NetClient::createParty() { send(P::partyCreate()); }
 void NetClient::joinParty(const QString& code) { if (!code.trimmed().isEmpty()) send(P::partyJoin(code.trimmed())); }
 void NetClient::leaveParty() { send(P::partyLeave()); partyCode_.clear(); partyMembers_.clear(); emit partyChanged(); }
-void NetClient::p2pOffer(const QString& code) { send(P::p2pOffer(code)); }
-void NetClient::p2pJoin(const QString& code) { send(P::p2pJoin(code.trimmed())); }
+void NetClient::p2pOffer(const QString& code, const QString& spk) {
+    if (!spk.isEmpty() && !P::isSessionPubKey(spk)) { fail(QStringLiteral("bad_session_key"), tr("P2P 工作階段金鑰無效")); return; }
+    send(P::p2pOffer(code, spk));
+}
+void NetClient::p2pJoin(const QString& code, const QString& spk) {
+    if (!spk.isEmpty() && !P::isSessionPubKey(spk)) { fail(QStringLiteral("bad_session_key"), tr("P2P 工作階段金鑰無效")); return; }
+    send(P::p2pJoin(code.trimmed(), spk));
+}
 // Inputs are sent only when the held mask changes, plus a keepalive every kKeepaliveFrames;
 // the server treats keys as held until the next input (see docs/ISSUES.md). Max 60/s by construction.
 void NetClient::sendInput(const QString& matchId, qint64 frame, quint16 keys) {
@@ -469,7 +475,11 @@ void NetClient::onText(const QString& text) {
     } else if (t == QLatin1String(T::P2pRoom)) {
         if (auto c = parseP2pRoom(m)) emit p2pRoom(*c); else ++bad_;
     } else if (t == QLatin1String(T::P2pPeer)) {
-        if (auto p = parseP2pPeer(m)) emit p2pPeer(p->addr, p->port, QString::number(p->seed), p->host, p->peerId, p->peerName); else ++bad_;
+        if (auto p = parseP2pPeer(m)) {
+            p2pMatchId_ = p->matchId; p2pCode_ = p->p2pCode; p2pExpiresAt_ = p->expiresAt;
+            emit p2pRegistrationChanged();
+            emit p2pPeer(p->addr, p->port, QString::number(p->seed), p->host, p->peerId, p->peerName);
+        } else ++bad_;
     } else {
         ++bad_;   // unknown type: ignore (forward compatible)
     }

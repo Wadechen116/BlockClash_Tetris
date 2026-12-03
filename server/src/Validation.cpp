@@ -51,6 +51,17 @@ bool isValidSku(const QString& s) {
     static const QRegularExpression re(QStringLiteral("^[A-Za-z0-9_.:-]{1,64}$"));
     return re.match(s).hasMatch();
 }
+bool isValidSessionPubKey(const QString& s) {
+    if (s.size() != 43) return false;
+    for (QChar c : s)
+        if (!((c >= QLatin1Char('A') && c <= QLatin1Char('Z')) || (c >= QLatin1Char('a') && c <= QLatin1Char('z')) ||
+              (c >= QLatin1Char('0') && c <= QLatin1Char('9')) || c == QLatin1Char('-') || c == QLatin1Char('_')))
+            return false;
+    constexpr auto kOpt = QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals;
+    const auto r = QByteArray::fromBase64Encoding(s.toLatin1(), kOpt | QByteArray::AbortOnBase64DecodingErrors);
+    return r && r.decoded.size() == 32 && r.decoded.toBase64(kOpt) == s.toLatin1();
+}
+
 bool isValidCode(const QString& s, int len) {
     if (s.size() != len) return false;
     for (QChar c : s)

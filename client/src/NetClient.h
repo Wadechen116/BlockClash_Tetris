@@ -51,6 +51,10 @@ class NetClient : public QObject {
     Q_PROPERTY(bool catalogLoading READ catalogLoading NOTIFY catalogChanged)
     Q_PROPERTY(QStringList pendingSkus READ pendingSkus NOTIFY purchasesChanged)
     Q_PROPERTY(bool resuming READ resuming NOTIFY resumingChanged)
+    // Backend P2P registration from the last p2p_peer (empty on legacy servers): p2pCode is the
+    // registration code for POST /v1/p2p/tickets (NOT the typed room code), matchId the backend match.
+    Q_PROPERTY(QString p2pMatchId READ p2pMatchId NOTIFY p2pRegistrationChanged)
+    Q_PROPERTY(QString p2pCode READ p2pCode NOTIFY p2pRegistrationChanged)
 public:
     static constexpr int kResumeWindowMs = 15000;
     static constexpr int kKeepaliveFrames = 30;     // resend held keys at least every 0.5 s
@@ -107,8 +111,13 @@ public:
     Q_INVOKABLE void createParty();
     Q_INVOKABLE void joinParty(const QString& code);
     Q_INVOKABLE void leaveParty();
-    Q_INVOKABLE void p2pOffer(const QString& code = {});
-    Q_INVOKABLE void p2pJoin(const QString& code);
+    // sessionPubKey = P2PSession::sessionPublicKey (canonical base64url raw32); sent so the server can
+    // register it with the backend. An invalid non-empty key is not sent (error instead).
+    Q_INVOKABLE void p2pOffer(const QString& code = {}, const QString& sessionPubKey = {});
+    Q_INVOKABLE void p2pJoin(const QString& code, const QString& sessionPubKey = {});
+    QString p2pMatchId() const { return p2pMatchId_; }
+    QString p2pCode() const { return p2pCode_; }
+    qint64 p2pExpiresAt() const { return p2pExpiresAt_; }
     Q_INVOKABLE bool owns(const QString& sku) const;
 
     void sendInput(const QString& matchId, qint64 frame, quint16 keys);
@@ -147,6 +156,7 @@ signals:
     void matchSettled(const blockclash::proto::MatchSettled& settled);
     void loadoutUnavailable(const QString& msg);
     void p2pRoom(const QString& code);
+    void p2pRegistrationChanged();
     void p2pPeer(const QString& addr, int port, const QString& seed, bool host, const QString& peerId, const QString& peerName);
     void disconnectedDuringMatch();   // resume window expired
     void matchConnectionLost();       // resume attempt started
@@ -190,6 +200,8 @@ private:
     int queueTeamSize_ = 1, queueWaiting_ = 0, bad_ = 0;
     QHash<QString, std::pair<QString, QJsonObject>> pendingBuys_;   // purchaseId -> (origin|playerId, buy msg) until purchase_ok/error
     QString currentMatch_;
+    QString p2pMatchId_, p2pCode_;
+    qint64 p2pExpiresAt_ = 0;
     bool dev_ = false, catalogLoading_ = false;
     QElapsedTimer resumeClock_;
     QTimer resumeTimer_;

@@ -1,6 +1,47 @@
-# Codex verification — 2026-12-02
+# Codex verification — updated 2026-12-03
 
 This is evidence for the current development milestone, not approval for a commercial release.
+
+Resume note: read [progress.md](../progress.md) first. Historical local results below
+retain their original scope. On 2026-12-03 Codex independently checked GitHub's run/job
+API for exact commit `2ad708e00de34b4a7e8d0c6be37f68c1857f2c37`:
+[CI run 46866738469](https://github.com/Wadechen116/BlockClash_Tetris/actions/runs/46866738469)
+completed successfully, including Windows, Linux, Android and the backend PostgreSQL job.
+The backend job sets `TEST_DATABASE_URL`, starts the runner's preinstalled PostgreSQL
+(no container), and runs the six integration suites, which create isolated schemas
+and apply their own migrations. No separate production migration is needed for those
+tests. Both explicit `::varchar` casts in `issueTicket` were independently reviewed;
+the successful real database run supersedes the prior three type-inference failures.
+Local database installation and production deployment remain deferred.
+
+## Positive replay evidence — 2026-12-03
+
+`tests/codex/p2p-positive/build.cmd` built the production C++ rules/verifier with Qt
+6.5.1/MinGW and warnings as errors. `check.cmd` and `check.cmd --enrollment` both
+passed. The latter exercises real registration, player authentication, ticket
+signing/reservation and both signed submissions through Nest HTTP; claims then go
+through production `verifyP2pMatch`, all 5586 V3 frames are replayed, and the fenced
+verdict settles through the real backend service. Four uses, unused refunds,
+25/10 policy rewards, exact retry without duplicate mutations and wrong-token
+refusal are asserted. Tampered log, signature and issuer checks also pass.
+
+Codex also independently ran `check-native.cmd` against its own clean host on
+17836: `bc_p2p_live_e2e_tests::realMatchSettlesThroughBackend` passed, QtTest totals
+**3 passed / 0 failed / 0 skipped**, 14494 ms. Two native `P2PSession`/`GameSession`
+instances completed a real loopback game; native clients issued tickets and
+submitted results, then native `HttpNestClient`/`P2pVerifier` claimed a lease,
+replayed and finalized it. The driver checked policy rewards, consumption/refunds
+and idempotent resubmission. Evidence: `build-codex-positive/native-e2e.txt`;
+match `p2p-e2e-2ad594a6-f64b-41ec-8001-e4ad36321080`, 241 frames, guest win.
+
+Persistence is an explicit SQL model. This does not establish PostgreSQL locking,
+production WebSocket signaling end-to-end, production key setup or deployment.
+See [reproduction instructions](../tests/codex/p2p-positive/README.md). Generated
+evidence lives in ignored `build-codex-positive/positive-result.json` and
+`enrollment-result.json`. Original negative A/B HTTP checks also passed again:
+8 groups / 20 requests after the fixture extension.
+
+## Historical local evidence
 
 | Check | Observed result |
 |---|---|
@@ -10,7 +51,7 @@ This is evidence for the current development milestone, not approval for a comme
 | Live-presence timing and capacity | 10 fake-clock tests passed, including exact lease expiry, clock jumps, capacity, identity history and null-vs-zero semantics |
 | Native C++ to actual Nest presence bridge | Independent `presenceLiveBackend` run passed (3 QtTest totals including init/cleanup, no skips), 511 ms; actual HTTP client, guards, collector and admin overview, no database; log `../build-codex-core/presence-live-cpp-nest.txt` |
 | Shared virtual-currency policy | 6 tests passed with real business services and SQL-protocol fakes; common grant/rewards, purchases, insufficient funds, exact replay and detached metadata verified |
-| Real PostgreSQL integration suites | Five suites explicitly skipped in the full run; the subsequently added verifier-lease suite separately reported SKIP. All six remain unverified because database configuration is deferred; Node's aggregate skipped counter excludes empty suites |
+| Real PostgreSQL integration suites | Historical local run skipped five suites; the added lease suite also skipped locally. All six later ran in the successful CI job at `2ad708e` (see dated evidence above); local DB setup remains deferred. Node's aggregate skipped counter excludes empty suites |
 | `npm audit` after dependency update | 0 reported vulnerabilities at verification time |
 | `npm audit --omit=dev` | 0 reported vulnerabilities at verification time |
 | Pure C++ core and match rules | Independent Linux GCC 15.2 Debug build with `BC_WERROR=ON`; CTest passed 2/2 executables, 2.24 seconds |
@@ -63,7 +104,8 @@ handling, 503/Retry-After behavior, isolated expiry failures, lock-order branche
 fairness with microsecond timestamps, a soft sweep budget, safe diagnostics, parameterized
 inventory context, and bounded read-only reconciliation reports. These use provider doubles
 and fake SQL connections. Append-only triggers, cutover migration safety, actual multi-worker
-lock contention and persisted reconciliation must still be exercised on PostgreSQL.
+lock contention and persisted reconciliation now have the six PostgreSQL CI suites
+as additional evidence; production migration/operational acceptance remains open.
 See [TRANSACTION_RECOVERY.md](TRANSACTION_RECOVERY.md).
 
 The Sprint result capture `captures-improvements-rhi/sprint-pilot.png` shows a completed

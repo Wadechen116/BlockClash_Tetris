@@ -162,6 +162,31 @@ unknown rather than under-counted. Once back within limits the next report uses 
 sequence and the state clears. If the sequence would pass Number.MAX_SAFE_INTEGER the edge starts
 a new serverId stream at sequence 1.
 
+## P2P match registration (`backend/P2P_API.md` "Registration")
+
+`POST /internal/v1/p2p/matches/register` (internal bearer), called by `Server::p2pRegisterAttempt` on
+`p2p_join` when `p2p-register` is on (default; `false` only allowed with `--nest-mock`).
+
+Body: `{matchId:"p2p-<uuid>", p2pCode:<16 x [A-Z0-9], CSPRNG>, seed:"<decimal u64>", rulesVersion:"bc-rules-1",
+players:[{playerId:<host authenticated accountId, lowercased>, sessionPubKey}, {guest ...}]}`. Keys come from
+`p2p_offer`/`p2p_join` and are validated as canonical unpadded base64url raw32 (`isValidSessionPubKey`).
+
+- The registered `p2pCode` is independent of the 6-char rendezvous room code (backend codes are UNIQUE
+  forever); it is sent to both players in `p2p_peer` and used by them for `/v1/p2p/tickets`.
+- 200 → `p2p_peer` to both with `matchId`, `p2pCode`, `expiresAt` (from the response).
+- 409 `code_conflict` → same matchId/seed/keys, fresh code, up to 3 attempts; then `p2p_unavailable rejected`.
+- 409 `idempotency_conflict` / other 4xx → `p2p_unavailable rejected` (no retry).
+- 0 (transport/timeout) / 429 / 5xx (unknown outcome) → resend the byte-identical body (same matchId/seed/
+  p2pCode/keys; backend registration is idempotent) after 250 ms, then 500 ms, never earlier than Retry-After;
+  3 sends max, and a Retry-After > 5 s ends the pairing. Then `p2p_unavailable retryable`. Backoff timers
+  are guarded by (pendingId, attempt); a disconnect during backoff cancels the resend.
+- Either player disconnecting while in flight cancels the pending pairing (`peer_disconnected` to the other);
+  the late reply is dropped by the (pendingId, attempt) guard. A registration that did succeed then holds
+  no reservations and expires at the backend start deadline.
+- `MockNestClient::p2pRegister` mirrors `contracts.ts registration()` + `p2p.service.ts register()`
+  (exact fields, uuid/key/code/seed checks, idempotency, never-recycled codes) plus failure injection
+  (`p2pRegisterFailNext/Status`, `holdP2pRegister`).
+
 ## P2P verification worker
 Implements `backend/P2P_API.md` "Trusted verifier handoff" (`server/src/P2pVerifier.*`):
 registration/rules/summary checks; summaryHash = SHA-256 of canonical summary; both Ed25519 result

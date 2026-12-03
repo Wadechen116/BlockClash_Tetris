@@ -81,6 +81,7 @@ const std::map<QString, Setter>& setters() {
         s[QStringLiteral("spool-dir")] = str(&Config::spoolDir);
         s[QStringLiteral("item-reservations")] = b(&Config::itemReservations);
         s[QStringLiteral("p2p-verify-lease")] = b(&Config::p2pVerifyLease);
+        s[QStringLiteral("p2p-register")] = b(&Config::p2pRegister);
         s[QStringLiteral("garbage-strategy")] = [](Config& c, const QString& v) {
             const QString t = v.trimmed().toLower();
             if (t != QLatin1String("rotate") && t != QLatin1String("target-attacker") && t != QLatin1String("random")) return false;
@@ -215,7 +216,8 @@ bool Config::load(const QStringList& args, const QProcessEnvironment& env, Confi
         const int eq = a.indexOf(QLatin1Char('='));
         if (eq >= 0) { key = a.left(eq); value = a.mid(eq + 1); hasValue = true; }
         const bool isFlag = key == QLatin1String("dev") || key == QLatin1String("nest-mock") ||
-                            key == QLatin1String("item-reservations") || key == QLatin1String("p2p-verify-lease");
+                            key == QLatin1String("item-reservations") || key == QLatin1String("p2p-verify-lease") ||
+                            key == QLatin1String("p2p-register");
         if (!hasValue && !isFlag) {
             if (i + 1 >= args.size()) { *err = QStringLiteral("missing value for --%1").arg(key); return false; }
             value = args[++i];
@@ -241,6 +243,8 @@ QString Config::validate() const {
     if (!dev && (tlsCert.isEmpty() || tlsKey.isEmpty()))
         return QStringLiteral("TLS is required: set tls-cert and tls-key (plain ws:// only with --dev)");
     if (nestMock && !dev) return QStringLiteral("nest-mock is only allowed with --dev");
+    // A configured backend means tickets must work: legacy ticketless P2P signaling only with the dev mock.
+    if (!p2pRegister && !nestMock) return QStringLiteral("p2p-register=false (ticketless P2P) is only allowed with --nest-mock");
     if (!nestMock && nestToken.size() < 32)
         return QStringLiteral("nest-token (BC_NEST_TOKEN = backend INTERNAL_API_KEY, >= 32 characters) is required");
     if (!nestMock) {   // the internal key is only ever sent over https or to a loopback host

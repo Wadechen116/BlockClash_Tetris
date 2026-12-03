@@ -12,6 +12,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QTimer>
 #include <QUrl>
 #include <QUuid>
@@ -181,6 +182,10 @@ void HttpNestClient::p2pVerified(const QJsonObject& body, NestCallback cb) {
 void HttpNestClient::p2pReject(const QString& matchId, const QString& reason, NestCallback cb) {
     const QJsonObject b{{QStringLiteral("matchId"), matchId}, {QStringLiteral("reason"), reason}};
     request("POST", QStringLiteral("/internal/v1/p2p/reject"), &b, Auth::Internal, {}, {}, false, std::move(cb));
+}
+
+void HttpNestClient::p2pRegister(const QJsonObject& body, NestCallback cb) {
+    request("POST", QStringLiteral("/internal/v1/p2p/matches/register"), &body, Auth::Internal, {}, {}, false, std::move(cb));
 }
 
 void HttpNestClient::presenceHeartbeat(const QJsonObject& body, NestCallback cb) {
@@ -506,6 +511,84 @@ void MockNestClient::p2pReject(const QString& matchId, const QString& reason, Ne
 // state lobby|queue|match, players <= connections. Same sequence + same set -> idempotent ack
 // (no lease extension), same sequence + different set -> 409 presence_sequence_conflict, lower
 // sequence -> 409 presence_sequence_outdated.
+void MockNestClient::p2pRegister(const QJsonObject& body, NestCallback cb) {
+    // Mirrors backend/src/p2p/contracts.ts registration() + p2p.service.ts register().
+    p2pRegisterLog.push_back(body);
+    auto deliver = [this](NestCallback c, int status, QJsonObject b) {
+        auto go = [this, c, status, b]() {
+            if (status == 0) {
+                const NestResult r = nestResultFromHttp(0, false, {}, {});
+                QTimer::singleShot(replyDelayMs, this, [c, r]() { c(r); });
+            } else {
+                NestResult r = nestResultFromHttp(status, true, QJsonDocument(b).toJson(QJsonDocument::Compact), {});
+                if (status >= 400 && b.value(QStringLiteral("error")).toObject().value(QStringLiteral("message")) == QLatin1String("Injected failure."))
+                    r.retryAfterSec = p2pRegisterRetryAfterSec;
+                QTimer::singleShot(replyDelayMs, this, [c, r]() { c(r); });
+            }
+        };
+        if (holdP2pRegister) heldRegister_.push_back(go); else go();
+    };
+    auto err = [](const char* code, const char* msg) {
+        return QJsonObject{{QStringLiteral("error"), QJsonObject{{QStringLiteral("code"), QLatin1String(code)},
+                                                                {QStringLiteral("message"), QString::fromUtf8(msg)}}}};
+    };
+    if (p2pRegisterFailNext > 0) {
+        --p2pRegisterFailNext;
+        return deliver(std::move(cb), p2pRegisterFailStatus, err(p2pRegisterFailStatus == 409 ? "code_conflict" : "internal_error", "Injected failure."));
+    }
+    QStringList keys = body.keys(); keys.sort();
+    const QStringList want{QStringLiteral("matchId"), QStringLiteral("p2pCode"), QStringLiteral("players"), QStringLiteral("rulesVersion"), QStringLiteral("seed")};
+    if (keys != want) return deliver(std::move(cb), 400, err("invalid_request", "Unexpected registration fields."));
+    const QString matchId = body.value(QStringLiteral("matchId")).toString(), code = body.value(QStringLiteral("p2pCode")).toString();
+    if (!isValidPurchaseId(matchId)) return deliver(std::move(cb), 400, err("invalid_request", "Invalid match ID."));
+    static const QRegularExpression kCode(QStringLiteral("^[A-Z0-9]{6,16}$")), kSeed(QStringLiteral("^(0|[1-9][0-9]{0,19})$"));
+    if (!body.value(QStringLiteral("p2pCode")).isString() || !kCode.match(code).hasMatch())
+        return deliver(std::move(cb), 400, err("invalid_code", "Invalid P2P room code."));
+    const QString seed = body.value(QStringLiteral("seed")).toString();
+    bool seedOk = false; seed.toULongLong(&seedOk);
+    if (!body.value(QStringLiteral("seed")).isString() || !kSeed.match(seed).hasMatch() || !seedOk)
+        return deliver(std::move(cb), 400, err("invalid_seed", "Seed must be a canonical decimal uint64 string."));
+    if (body.value(QStringLiteral("rulesVersion")).toString() != QLatin1String("bc-rules-1"))
+        return deliver(std::move(cb), 400, err("unsupported_rules", "Unsupported rules version."));
+    const QJsonArray pl = body.value(QStringLiteral("players")).toArray();
+    if (!body.value(QStringLiteral("players")).isArray() || pl.size() != 2) return deliver(std::move(cb), 400, err("invalid_players", "Exactly two players are required."));
+    QJsonArray canonPl;
+    for (const auto& v : pl) {
+        const QJsonObject o = v.toObject();
+        QStringList k = o.keys(); k.sort();
+        if (!v.isObject() || k != QStringList{QStringLiteral("playerId"), QStringLiteral("sessionPubKey")} ||
+            !isValidUuid(o.value(QStringLiteral("playerId")).toString()) || !isValidSessionPubKey(o.value(QStringLiteral("sessionPubKey")).toString()))
+            return deliver(std::move(cb), 400, err("invalid_request", "Invalid player."));
+        canonPl.append(QJsonObject{{QStringLiteral("playerId"), o.value(QStringLiteral("playerId")).toString().toLower()},
+                                   {QStringLiteral("sessionPubKey"), o.value(QStringLiteral("sessionPubKey"))}});
+    }
+    if (canonPl[0].toObject().value(QStringLiteral("playerId")) == canonPl[1].toObject().value(QStringLiteral("playerId")) ||
+        canonPl[0].toObject().value(QStringLiteral("sessionPubKey")) == canonPl[1].toObject().value(QStringLiteral("sessionPubKey")))
+        return deliver(std::move(cb), 400, err("invalid_players", "Players and session keys must be distinct."));
+    QJsonObject canon = body; canon.insert(QStringLiteral("players"), canonPl);
+    auto prior = p2pRegistrations.find(matchId);
+    if (prior != p2pRegistrations.end()) {
+        if (prior->second.request != canon) return deliver(std::move(cb), 409, err("idempotency_conflict", "Match registration is immutable."));
+        return deliver(std::move(cb), 200, QJsonObject{{QStringLiteral("matchId"), matchId}, {QStringLiteral("state"), QStringLiteral("registered")},
+                                                       {QStringLiteral("expiresAt"), double(prior->second.expiresAt)}});
+    }
+    if (settlements.count(matchId) || reservations.count(matchId))
+        return deliver(std::move(cb), 409, err("idempotency_conflict", "Match ID is already used."));
+    if (p2pCodesUsed.count(code)) return deliver(std::move(cb), 409, err("code_conflict", "P2P room code is already used."));
+    p2pCodesUsed.insert(code);
+    const qint64 exp = mockNowSec() + 1800;
+    p2pRegistrations[matchId] = P2pRegistration{canon, exp};
+    deliver(std::move(cb), 200, QJsonObject{{QStringLiteral("matchId"), matchId}, {QStringLiteral("state"), QStringLiteral("registered")},
+                                            {QStringLiteral("expiresAt"), double(exp)}});
+}
+
+int MockNestClient::releaseHeldP2pRegister() {
+    auto held = std::move(heldRegister_);
+    heldRegister_.clear();
+    for (auto& f : held) f();
+    return static_cast<int>(held.size());
+}
+
 void MockNestClient::presenceHeartbeat(const QJsonObject& body, NestCallback cb) {
     ++presenceCalls;
     presenceLog.push_back(body);

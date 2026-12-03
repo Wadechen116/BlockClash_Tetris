@@ -51,7 +51,12 @@
 - C→S `forfeit {matchId}`
 
 ## P2P 1v1（直連）
-- 信令：C→S `p2p_offer {code?, port?}` → `p2p_room {code, expiresInSec}`；對方 `p2p_join {code, port?}` → 雙方收 `p2p_peer {addr, port, seed:"u64字串", host:bool, peerId, peerName}`（`port`＝各自的直連監聽埠；代碼單次使用、逾時失效）
+- 信令：C→S `p2p_offer {code?, port?, sessionPubKey}` → `p2p_room {code, expiresInSec}`；對方 `p2p_join {code, port?, sessionPubKey}` → 雙方收 `p2p_peer {addr, port, seed:"u64字串", host:bool, peerId, peerName, matchId?, p2pCode?, expiresAt?}`（`port`＝各自的直連監聽埠；代碼單次使用、逾時失效）
+- **後端登記（P2P registration，I-35）**：伺服器設定 `p2p-register`（預設開；關閉只允許搭配 `--nest-mock`）時：
+  - `sessionPubKey`（工作階段公鑰，session public key）＝ P2PSession 的 Ed25519 原始 32 位元組公鑰，**標準化無填充 base64url**（43 字元，re-encode 必須相同）。缺少 → error `session_key_required`（非違規，舊用戶端可明確得知）；格式錯誤或與房主相同 → `bad_request` 違規。
+  - 收到 `p2p_join` 後，伺服器以**已驗證的帳號 ID**（不接受用戶端自報 ID）與雙方 `sessionPubKey` 非同步呼叫 `POST /internal/v1/p2p/matches/register`（players[0]＝房主）；**收到 200 後**才送 `p2p_peer`，並附 `matchId`（`p2p-<uuid>`）、`p2pCode`、`expiresAt`（UTC 秒）。三欄全有或全無，解析器嚴格檢查（matchId 8..128 `[A-Za-z0-9_.:-]`、p2pCode `[A-Z0-9]{6,16}`、expiresAt 正整數）。
+  - **房間代碼 ≠ 登記代碼**：玩家輸入的 6 字元 `code` 只是會合（rendezvous）用、可重複使用；`p2pCode` 是伺服器以密碼學亂數新產生的 16 字元 `[A-Z0-9]` 登記代碼，後端對歷史全域唯一（不回收）。用戶端申請票證 `POST /v1/p2p/tickets` 必須用 `p2p_peer.p2pCode`，絕不用房間代碼。
+  - 同一配對的 matchId／seed／金鑰固定；只有確定的 409 `code_conflict` 會換新 p2pCode 重送（最多 3 次）。結果不明（逾時／傳輸失敗／429／5xx）時以完全相同內容重送（250 ms、500 ms，不早於 Retry-After，共 3 次）。失敗時雙方收 error `p2p_unavailable`，`msg`：`retryable`（後端 5xx／429／逾時，可稍後重開房）、`rejected`（其他 4xx 或衝突用盡）、`peer_disconnected`（登記中對方離線）；不送 `p2p_peer`、不降級為無票證對局。
 - 也可不經伺服器：手動輸入 IP:port（區網/已開埠）。
 - 直連協定（TCP，長度前綴 JSON）：`p2p_hello {version, name}`、`p2p_input {frame, keys}`（lockstep，延遲 3 frame）、`p2p_hash {frame, crc}`（每 60 frame 比對防不同步）、`p2p_end`；擴充欄位見下節。
 

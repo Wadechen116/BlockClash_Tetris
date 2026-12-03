@@ -248,9 +248,10 @@ const char* ticketErrorName(TicketError e) {
     }
     return "?";
 }
-Keyring TicketVerifier::builtinKeyring() {
+Keyring TicketVerifier::builtinKeyring() { return parseKeyring(QString::fromLatin1(BC_TICKET_KEYRING)); }
+Keyring TicketVerifier::parseKeyring(const QString& spec) {
     Keyring k;
-    for (const QString& e : QString::fromLatin1(BC_TICKET_KEYRING).split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+    for (const QString& e : spec.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
         const int eq = e.indexOf(QLatin1Char('='));
         if (eq <= 0) continue;
         auto pk = unb64u(e.mid(eq + 1).trimmed(), 32);

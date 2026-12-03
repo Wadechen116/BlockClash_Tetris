@@ -19,6 +19,7 @@
 #include <QTcpServer>
 #include <QThreadPool>
 #include <QTimer>
+#include <algorithm>
 #include <QWebSocket>
 #include <QWebSocketServer>
 #include <chrono>
@@ -295,6 +296,7 @@ void Server::onDisconnected(QWebSocket* ws) {
                 if (p->second.hostAccount == s.accountId) p = p2p_.erase(p);
                 else ++p;
             }
+            p2pPendingDropAccount(s.accountId);
         }
     }
     if (--perIp_[s.ip] <= 0) perIp_.erase(s.ip);
@@ -1113,12 +1115,26 @@ void Server::handleItemUse(Session& s, const QJsonObject& m, const QJsonValue& r
 
 // ---------------- P2P signaling ----------------
 
+namespace {
+constexpr int kP2pRegisterUncertainRetries = 2;    // 3 sends in total for timeout/transport/429/5xx
+constexpr qint64 kP2pRegisterMaxDelayMs = 5000;    // Retry-After beyond this exceeds the pairing budget
+}
+
 void Server::handleP2p(Session& s, const QString& type, const QJsonObject& m, const QJsonValue& rid) {
-    QString code;
+    QString code, key;
     qint64 port = 0;
-    if (!readString(m, "code", &code, 8, false) || !readInt(m, "port", &port, 0, 65535, false)) {
+    if (!readString(m, "code", &code, 8, false) || !readInt(m, "port", &port, 0, 65535, false) ||
+        !readString(m, "sessionPubKey", &key, 64, false)) {
         violation(s, QStringLiteral("bad_request"), {}, rid);
         return;
+    }
+    // Registration mode: the session key is bound into the backend registration (tickets check it).
+    // A malformed key is a protocol violation; a missing key is an old client -> clear, non-fatal error.
+    if (cfg_.p2pRegister) {
+        if (key.isEmpty()) { sendError(s.ws, QStringLiteral("session_key_required"), {}, rid); return; }
+        if (!isValidSessionPubKey(key)) { violation(s, QStringLiteral("bad_request"), {}, rid); return; }
+    } else {
+        key.clear();   // legacy signaling: ignored
     }
     code = code.toUpper();
     const QString addr = sessionOf(s.ws) ? s.ws->peerAddress().toString() : QString();
@@ -1131,22 +1147,25 @@ void Server::handleP2p(Session& s, const QString& type, const QJsonObject& m, co
         }
         if (code.isEmpty()) { do { code = randomCode(6); } while (p2p_.count(code)); }
         else if (p2p_.count(code)) { sendError(s.ws, QStringLiteral("code_in_use"), {}, rid); return; }
-        P2pRoom r{code, s.accountId, addr, static_cast<quint16>(port), randomU64(), nowMs() + cfg_.p2pCodeTtlSec * 1000LL};
+        P2pRoom r{code, s.accountId, addr, key, static_cast<quint16>(port), randomU64(), nowMs() + cfg_.p2pCodeTtlSec * 1000LL};
         p2p_[code] = r;
         QJsonObject o = withRid(msg("p2p_room"), rid);
         o.insert(QStringLiteral("code"), code);
         o.insert(QStringLiteral("expiresInSec"), cfg_.p2pCodeTtlSec);
         send(s.ws, o);
-    } else {
-        if (!isValidCode(code, 6)) { violation(s, QStringLiteral("bad_request"), {}, rid); return; }
-        auto it = p2p_.find(code);
-        if (it == p2p_.end() || it->second.expiresMs <= nowMs() || it->second.hostAccount == s.accountId ||
-            !sessionOfAccount(it->second.hostAccount)) {
-            sendError(s.ws, QStringLiteral("code_not_found"), {}, rid);
-            return;
-        }
-        const P2pRoom r = it->second;
-        p2p_.erase(it);  // single use
+        return;
+    }
+    if (!isValidCode(code, 6)) { violation(s, QStringLiteral("bad_request"), {}, rid); return; }
+    auto it = p2p_.find(code);
+    if (it == p2p_.end() || it->second.expiresMs <= nowMs() || it->second.hostAccount == s.accountId ||
+        !sessionOfAccount(it->second.hostAccount)) {
+        sendError(s.ws, QStringLiteral("code_not_found"), {}, rid);
+        return;
+    }
+    if (cfg_.p2pRegister && key == it->second.hostKey) { violation(s, QStringLiteral("bad_request"), {}, rid); return; }  // backend: keys distinct
+    const P2pRoom r = it->second;
+    p2p_.erase(it);  // single use (also while the registration is in flight)
+    if (!cfg_.p2pRegister) {
         auto peer = [&](const QString& a, quint16 p, bool host, const QString& peerId, const QString& peerName) {
             QJsonObject o = msg("p2p_peer");
             o.insert(QStringLiteral("addr"), a);
@@ -1160,6 +1179,136 @@ void Server::handleP2p(Session& s, const QString& type, const QJsonObject& m, co
         Session* hs = sessionOfAccount(r.hostAccount);
         sendTo(r.hostAccount, peer(addr, static_cast<quint16>(port), true, s.accountId, s.name));
         send(s.ws, withRid(peer(r.hostAddr, r.hostPort, false, r.hostAccount, hs ? hs->name : QString()), rid));
+        return;
+    }
+    Session* hs = sessionOfAccount(r.hostAccount);
+    P2pPending pd;
+    pd.room = r;
+    pd.hostWs = hs ? hs->ws : nullptr;
+    pd.guestWs = s.ws;
+    pd.guestAccount = s.accountId;
+    pd.guestAddr = addr;
+    pd.guestKey = key;
+    pd.guestPort = static_cast<quint16>(port);
+    pd.guestRid = rid;
+    const quint64 id = ++p2pPendingSeq_;
+    p2pPending_[id] = pd;
+    p2pRegisterAttempt(id, true);
+}
+
+// Registered p2pCode: a fresh 16-symbol server code ([A-Z0-9], ~80 bits), NOT the 6-char room code
+// the players typed. The backend never recycles p2p codes (p2p_matches.p2p_code UNIQUE), so short
+// human codes would collide forever after; the registered code is only ever sent to the two
+// players in p2p_peer and used by them for POST /v1/p2p/tickets. matchId "p2p-<uuid>" cannot
+// collide with ordinary (bare-UUID / "m_") match ids. A conflict still retries with new values.
+void Server::p2pRegisterAttempt(quint64 pendingId, bool newCode) {
+    auto it = p2pPending_.find(pendingId);
+    if (it == p2pPending_.end()) return;
+    P2pPending& p = it->second;
+    // One registration identity per pairing: matchId/seed/keys fixed for its lifetime; only a definite
+    // 409 code_conflict regenerates the code. Uncertain failures resend the byte-identical body
+    // (the backend registration is idempotent for the same normalized body).
+    if (p.matchId.isEmpty()) p.matchId = QStringLiteral("p2p-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    if (newCode || p.p2pCode.isEmpty()) {
+        ++p.codeAttempts;
+        p.p2pCode = randomCode(16);
+        p.body = QJsonObject{
+            {QStringLiteral("matchId"), p.matchId},
+            {QStringLiteral("p2pCode"), p.p2pCode},
+            {QStringLiteral("seed"), QString::number(p.room.seed)},
+            {QStringLiteral("rulesVersion"), QStringLiteral("bc-rules-1")},
+            {QStringLiteral("players"), QJsonArray{
+                QJsonObject{{QStringLiteral("playerId"), p.room.hostAccount.toLower()}, {QStringLiteral("sessionPubKey"), p.room.hostKey}},
+                QJsonObject{{QStringLiteral("playerId"), p.guestAccount.toLower()}, {QStringLiteral("sessionPubKey"), p.guestKey}}}}};
+    }
+    p2pRegisterSend(pendingId);
+}
+
+void Server::p2pRegisterSend(quint64 pendingId) {
+    auto it = p2pPending_.find(pendingId);
+    if (it == p2pPending_.end()) return;
+    P2pPending& p = it->second;
+    const int sentAttempt = ++p.attempt;
+    QPointer<Server> self(this);
+    // Guard: (pendingId, attempt) identifies exactly this request; pendingIds are never reused, so a late
+    // reply after disconnect/cancel (entry gone) or for a superseded attempt is ignored.
+    nest_->p2pRegister(p.body, [self, pendingId, sentAttempt](const NestResult& res) {
+        if (!self) return;
+        auto pit = self->p2pPending_.find(pendingId);
+        if (pit == self->p2pPending_.end() || pit->second.attempt != sentAttempt) return;
+        P2pPending& pr = pit->second;
+        if (!res.ok) {
+            logWarn("p2p_register_failed", {{QStringLiteral("matchId"), pr.matchId}, {QStringLiteral("status"), res.httpStatus},
+                                            {QStringLiteral("code"), res.upstreamCode}, {QStringLiteral("attempt"), pr.attempt}});
+            const bool uncertain = res.httpStatus == 0 || res.httpStatus == 429 || res.httpStatus >= 500;
+            if (uncertain && pr.uncertainRetries < kP2pRegisterUncertainRetries) {
+                // bounded backoff 250/500 ms, never earlier than Retry-After; give up if that exceeds the budget
+                const qint64 backoff = 250LL << pr.uncertainRetries;
+                const qint64 delay = std::max<qint64>(backoff, res.retryAfterSec > 0 ? res.retryAfterSec * 1000LL : 0);
+                if (delay <= kP2pRegisterMaxDelayMs) {
+                    ++pr.uncertainRetries;
+                    const int token = pr.attempt;
+                    QTimer::singleShot(static_cast<int>(delay), self, [self, pendingId, token]() {
+                        if (!self) return;
+                        auto t = self->p2pPending_.find(pendingId);
+                        if (t == self->p2pPending_.end() || t->second.attempt != token) return;   // cancelled meanwhile
+                        self->p2pRegisterSend(pendingId);                                         // same bytes
+                    });
+                    return;
+                }
+            }
+            const bool conflict = res.httpStatus == 409 && res.upstreamCode == QLatin1String("code_conflict");
+            if (conflict && pr.codeAttempts < 3) { self->p2pRegisterAttempt(pendingId, true); return; }   // same matchId, fresh code
+            const P2pPending p = pr;
+            self->p2pPending_.erase(pit);
+            self->p2pPendingFail(p, uncertain ? QStringLiteral("retryable") : QStringLiteral("rejected"));
+            return;
+        }
+        const P2pPending p = pr;
+        self->p2pPending_.erase(pit);
+        Session* hs = self->sessionOf(p.hostWs);
+        Session* gs = self->sessionOf(p.guestWs);
+        if (!hs || hs->accountId != p.room.hostAccount || !gs || gs->accountId != p.guestAccount) {
+            self->p2pPendingFail(p, QStringLiteral("peer_disconnected"));
+            return;
+        }
+        const qint64 expiresAt = res.body.value(QStringLiteral("expiresAt")).toInteger();
+        auto peer = [&](const QString& a, quint16 port, bool host, const QString& peerId, const QString& peerName) {
+            QJsonObject o = msg("p2p_peer");
+            o.insert(QStringLiteral("addr"), a);
+            o.insert(QStringLiteral("port"), port);
+            o.insert(QStringLiteral("seed"), QString::number(p.room.seed));
+            o.insert(QStringLiteral("host"), host);
+            o.insert(QStringLiteral("peerId"), peerId);
+            o.insert(QStringLiteral("peerName"), peerName);
+            o.insert(QStringLiteral("matchId"), p.matchId);
+            o.insert(QStringLiteral("p2pCode"), p.p2pCode);
+            o.insert(QStringLiteral("expiresAt"), static_cast<double>(expiresAt));
+            return o;
+        };
+        logInfo("p2p_registered", {{QStringLiteral("matchId"), p.matchId}, {QStringLiteral("host"), p.room.hostAccount},
+                                   {QStringLiteral("guest"), p.guestAccount}});
+        self->send(p.hostWs, peer(p.guestAddr, p.guestPort, true, p.guestAccount, gs->name));
+        self->send(p.guestWs, withRid(peer(p.room.hostAddr, p.room.hostPort, false, p.room.hostAccount, hs->name), p.guestRid));
+    });
+}
+
+// Error to both sides: p2p_unavailable, msg = retryable (backend 5xx/429/transport: try a new room
+// later) | rejected (permanent 4xx/conflicts exhausted) | peer_disconnected. No p2p_peer is sent.
+void Server::p2pPendingFail(const P2pPending& p, const QString& m) {
+    if (Session* hs = sessionOf(p.hostWs); hs && hs->accountId == p.room.hostAccount)
+        sendError(p.hostWs, QStringLiteral("p2p_unavailable"), m, {});
+    if (Session* gs = sessionOf(p.guestWs); gs && gs->accountId == p.guestAccount)
+        sendError(p.guestWs, QStringLiteral("p2p_unavailable"), m, p.guestRid);
+}
+
+void Server::p2pPendingDropAccount(const QString& accountId) {
+    for (auto it = p2pPending_.begin(); it != p2pPending_.end();) {
+        if (it->second.room.hostAccount == accountId || it->second.guestAccount == accountId) {
+            const P2pPending p = it->second;
+            it = p2pPending_.erase(it);
+            p2pPendingFail(p, QStringLiteral("peer_disconnected"));   // the leaver's own socket is skipped by sessionOf/accountId
+        } else ++it;
     }
 }
 

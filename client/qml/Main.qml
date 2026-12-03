@@ -43,6 +43,7 @@ ApplicationWindow {
     AudioManager { id: audio; intensity: game.running ? Math.min(1, Math.max(0, (game.me.stackHeight - 6) / 10)) : 0; dangerLoop: game.dangerLoop }
     P2PSession { id: p2p; localName: net.playerName }
     NestClient { id: nest; net: net; p2p: p2p }
+    P2PTicketFlow { id: p2pFlow; net: net; p2p: p2p; nest: nest }
     GameSession {
         id: game; keys: keys; net: net; p2p: p2p
         // started can fire from the window's Component.onCompleted (CLI --autostart) before the
@@ -127,6 +128,7 @@ ApplicationWindow {
         if (auto === "sprint") game.startSprint()
         else if (auto === "ultra") game.startUltra()
         else if (scr) open(scr)
+        if (argValue("p2pflow")) p2pFlow.previewForScreenshot(argValue("p2pflow"))   // grab only: choose|failed
         else if (!prefs.tutorialSeen && !argValue("grab")) open("tutorial")
         if (!auto && !demo) audio.playMenuMusic()
         if (argValue("grab")) grabTimer.start()

@@ -51,6 +51,7 @@ qt_add_qml_module(BlockClash
     src/Icons.h src/Icons.cpp
     src/P2PCrypto.h src/P2PCrypto.cpp
     src/NestClient.h src/NestClient.cpp
+    src/P2PTicketFlow.h src/P2PTicketFlow.cpp
     src/AudioManager.h src/AudioManager.cpp
     src/BlockMaterial.h src/BlockMaterial.cpp
     src/PerfStats.h src/PerfStats.cpp
