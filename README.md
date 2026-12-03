@@ -138,15 +138,14 @@ cd backend && npm ci && npm run build && npm test
 
 可以建置、測試全數通過的開發版。**尚未上線**，以下項目還沒有完成，完整清單見 [docs/ISSUES.md](docs/ISSUES.md)：
 
-- 實際的 PostgreSQL 交易與對帳測試（資料庫尚未安裝）
+- 本機 PostgreSQL 部署（後端資料庫測試已在 CI 以真 PostgreSQL 執行通過）
 - 真實金流（App Store／Google Play 收據驗證）
-- 線上道具的保留、確認、釋放（reserve／commit／release）完整流程
-- P2P 驗證佇列的租約（lease）
+- 線上道具保留與 P2P 驗證租約：已實作、預設關閉；待正式環境端對端與正向 P2P 重播驗證
 - Linux 上的 tick 延遲、TLS 熱重載（SIGHUP／inotify）實測
 - 多實例水平擴展（`server/docs/SCALING.md` 僅設計，待決策）
 - 手機實機測試
 - macOS／iOS 建置
-- CI 實際執行
+- macOS／iOS 的 CI（Windows／Linux／Android／後端 CI 已全綠）
 - 譯文的母語校對
 - 正式的 P2P 票證金鑰
 

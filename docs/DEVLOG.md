@@ -356,3 +356,10 @@ core/ (純 C++17 決定性遊戲核心，三端共用)        backend/ (NestJS�
 - **原錯誤**：GitHub 拒絕 .github/workflows/ci.yml：`Invalid workflow file: Unrecognized function: 'hashFiles'. Located at position 1 within expression: hashFiles('backend/package.json') != ''`（backend job 的 job 層 `if:`；hashFiles 只能用在 steps）。所以每次 push 都是 0 個 job、結論 failure。
 - **修正**：重寫 ci.yml：windows（win64_mingw＋mingw1120＋OpenSSL v3）、linux（gcc_64＋系統套件）、android（host Qt＋android_arm64_v8a，`apk` 目標，上傳 debug 未簽章 APK）、backend（Node 22.18 依 package.json engines，啟動 runner 內建 PostgreSQL 設 TEST_DATABASE_URL，使 DB 整合測試真的執行；不使用容器）。Qt 模組：qtwebsockets qtmultimedia qtshadertools qtsvg。actions 全部釘 commit SHA，Qt 快取、timeout-minutes、concurrency cancel-in-progress。
 - **驗證**：actionlint 1.7.7（含 shellcheck 0.10.0）0 錯誤。尚未在 GitHub 執行（速度與安全取捨：先本機靜態驗證，第一次 push 才是實證）。
+
+## 2026-12-03 CI 全綠與真 PostgreSQL 證據
+
+- GitHub Actions 首次四項全綠（commit 2ad708e）：Windows、Linux、Android、backend。
+- 修正鏈：`hashFiles` 在 job 層 `if:` 不合法 → qtsvg 不是 aqt 模組（已含於 base）→ aqt 已無 mingw1120（改 1310）→ Linux 執行檔 `client/BlockClash` 與 QML 模組目錄同名（模組改輸出到 `qml/BlockClash`）→ Qt 6.5 androiddeployqt 自動選 android-36，AGP 7.4 的 aapt2 讀不了（改用只含 android-33 的乾淨 SDK）。
+- 後端 PG 套件第一次在真 PostgreSQL 16 執行，抓到 `inconsistent types deduced for parameter $2`（varchar 欄位與 text 字面值共用同一參數），以 `::varchar` 修正。模擬資料庫測不出此類錯誤，真資料庫 CI 是必要的。
+- 未登入的 GitHub API 每小時 60 次；失敗細節改由後端 job 輸出公開 annotation 讀取。
