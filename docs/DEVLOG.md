@@ -383,3 +383,9 @@ core/ (純 C++17 決定性遊戲核心，三端共用)        backend/ (NestJS�
 - **UI**：P2PScreen 頂端面板，圖示優先（item_* 圖示、timer 倒數、move_left/move_right 增減、confirm／cancel 清空／retry／exit 放棄）；8 語系翻譯完成。截圖 hook：`--p2pflow=choose|failed|retry`。
 - **測試**：bc_client_tests `p2pTicketFlowPure`、`p2pTicketFlowMockNest`（本機 HTTP 模擬 Nest：不足→改配置、503→同 requestId 重試→票證→監聽、空配置、到期自動送出、即將逾時、信令錯誤、舊伺服器）、`p2pRequireTicketsRejectsTicketlessPeer`、`p2pJoinerRetriesUntilHostListens`；build_win.bat 11/11 BUILD_OK。
 - **Codex 審查修正（同日）**：(1) 結果不明（可重試）時鎖定配置，「重試」只送同一份 body＋requestId，直到確定結果或新配對；(2) `NestClient` 加票證請求世代（generation）防護：回應需與送出時的世代、body、`sessionPubKey`、`net.p2pCode` 全部相同才處理，`cancelTicket()`（取消／新 `p2p_peer`）會中止進行中的請求並清除 busy；(3) 回歸測試：進行中請求遇到取消或新配對後，延遲回應不影響新流程（不進入 Failed、不取得錯誤票證）。不另加逾時（沿用 `setTransferTimeout(10000)`）。
+
+## 2026-12-03 手機單人模式放大主遊戲區（mobile solo layout）
+- 範圍：僅 Android/iOS（`win.mobile`）且無對手（`oppCount === 0`）的單人畫面；桌面與對戰版面不變。
+- 直式：頂列 52→44、外距 12→6、觸控區高度上限 22%/200 → 18%/170。390×844 下格子約 25.6 → 27.9 px（+9%）。資訊條維持 2.4 格（試過 2.0 格，統計卡「等級」被裁切，已退回）。
+- 橫式：觸控鍵改為左右兩組 2×2（`TouchControls.split`；左手：暫存／軟降／左移／右移，右手：逆轉／順轉／180°／硬降），遊戲區取得整個高度。844×390 下格子約 11 → 16 px（+45%）；側欄 4.6 → 3.8 格。
+- 驗證：Windows 建置＋ctest 11/11；`--mobile` 為截圖用的桌面模擬參數，前後對照截圖存於 `C:\Users\user\dev\test_assets\mobile_solo\`。實機（觸控手感、瀏海安全區）尚未驗證。

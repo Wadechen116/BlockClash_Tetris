@@ -18,14 +18,19 @@ FocusScope {
     readonly property var enemies: game.opponents.filter(p => !(teamView && p.team === game.myTeam))
     readonly property int oppCount: game.opponents.length
     readonly property bool showHotbar: online || game.itemSlots.length > 0
-    readonly property real touchH: win.showTouch ? Math.min(height * 0.22, 200) : 0
-    readonly property real topH: 52
+    // mobile single player: tighter chrome so the well gets more of the screen
+    readonly property bool mobileSolo: win.mobile && oppCount === 0
+    readonly property real pad: mobileSolo ? 6 : 12
+    // landscape phone solo: touch pads sit beside the well instead of under it
+    readonly property bool splitTouch: mobileSolo && win.showTouch && !portrait
+    readonly property real touchH: splitTouch ? 0 : win.showTouch ? (mobileSolo ? Math.min(height * 0.18, 170) : Math.min(height * 0.22, 200)) : 0
+    readonly property real topH: mobileSolo ? 44 : 52
     readonly property real hotbarH: showHotbar ? Math.min(70, Math.max(54, height * 0.06)) : 0
     readonly property bool duel: !portrait && oppCount === 1
     readonly property real oppW: (!portrait && oppCount > 1) ? Math.min(width * (oppCount > 2 ? 0.42 : 0.3), 760) : 0
     readonly property real oppH: (portrait && oppCount > 0) ? Math.min(height * (oppCount > 5 ? 0.34 : oppCount > 3 ? 0.22 : 0.2), 560) : 0
-    readonly property real coreW: width - oppW - 24
-    readonly property real coreH: height - topH - touchH - oppH - hotbarH - 24
+    readonly property real coreW: width - oppW - pad * 2
+    readonly property real coreH: height - topH - touchH - oppH - hotbarH - pad * 2
     // duel: hold | board | next  +  opponent at 60% scale, composed and centered as one group
     // known casters of my CURRENTLY ACTIVE effects: kind -> [distinct caster names] (from itemCast only).
     // This is not server targeting telemetry: it never claims who is "aiming" at me.
@@ -61,9 +66,9 @@ FocusScope {
     // side columns (hold/stats, next) in cells: narrower on portrait so the well gets the width
     // portrait solo: hold / stats / next move to a slim strip above the well so the well gets the full width
     readonly property bool portraitSolo: portrait && oppCount === 0
-    readonly property real stripK: 2.4                    // strip height in cells
+    readonly property real stripK: 2.4                  // strip height in cells
     readonly property real stripH: portraitSolo ? cell * stripK : 0
-    readonly property real sideK: portraitSolo ? 0 : portrait ? 2.8 : 4.6
+    readonly property real sideK: portraitSolo ? 0 : portrait ? 2.8 : mobileSolo ? 3.8 : 4.6
     readonly property real coreCells: portraitSolo ? 10 + 0.55 + 0.45 + 0.4 : sideK * 2 + 10 + 0.55 + 1.8 + 0.4
     readonly property real cell: Math.max(6, portraitSolo ? Math.min(coreH / (20.4 + stripK), coreW / coreCells)
                                                      : Math.min(coreH / 20.6, coreW / (duel ? coreCells + 1.4 + 6.4 : coreCells)))
@@ -192,8 +197,8 @@ FocusScope {
     // ---------------- main field ----------------
     Item {
         id: shaker
-        x: screen.duel ? (screen.width - (core.width + screen.duelGap + screen.duelMiniW)) / 2 : (screen.coreW - core.width) / 2 + 12
-        y: screen.topH + screen.oppH + 12 + screen.stripH + Math.max(0, (screen.coreH - screen.stripH - core.height) / 2)
+        x: screen.duel ? (screen.width - (core.width + screen.duelGap + screen.duelMiniW)) / 2 : (screen.coreW - core.width) / 2 + screen.pad
+        y: screen.topH + screen.oppH + screen.pad + screen.stripH + Math.max(0, (screen.coreH - screen.stripH - core.height) / 2)
         width: core.width; height: core.height
         function shake(amount) {
             if (Theme.reducedMotion) return
@@ -731,8 +736,10 @@ FocusScope {
 
     TouchControls {
         visible: win.showTouch
+        split: screen.splitTouch
+        sideWidth: shaker.x - 26
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        anchors.margins: 10
-        height: screen.touchH - 10
+        anchors.margins: screen.mobileSolo ? 6 : 10
+        height: screen.splitTouch ? screen.height - screen.topH - 12 : screen.touchH - (screen.mobileSolo ? 6 : 10)
     }
 }

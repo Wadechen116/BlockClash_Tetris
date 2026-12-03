@@ -71,19 +71,47 @@ Item {
             onCanceled: { pressed = false; pad.release() }
         }
     }
+    // split: landscape phone layout, two 2x2 clusters at the left/right edges so the well keeps the full height
+    property bool split: false
+    property real sideWidth: 0
+    readonly property var pads: [
+        { icon: "hold", label: "H", tip: qsTr("暫存"), bits: 128 },
+        { icon: "rotate_ccw", label: "↺", tip: qsTr("逆時針旋轉"), bits: 32 },
+        { icon: "rotate_cw", label: "↻", tip: qsTr("順時針旋轉"), bits: 16 },
+        { icon: "hard_drop", label: "⤓", tip: qsTr("硬降"), bits: 8, guarded: true },
+        { icon: "move_left", label: "←", tip: qsTr("左移"), bits: 1 },
+        { icon: "soft_drop", label: "↓", tip: qsTr("軟降"), bits: 4 },
+        { icon: "move_right", label: "→", tip: qsTr("右移"), bits: 2 },
+        { icon: "rotate_180", label: "180°", tip: qsTr("旋轉 180°"), bits: 64 }
+    ]
+    component PadFor: Pad {
+        required property var modelData
+        icon: modelData.icon; label: modelData.label; tip: modelData.tip; bits: modelData.bits; guarded: !!modelData.guarded
+    }
     GridLayout {
         // never wider than the screen area (edge buttons must not clip); enlargement grows upward only
+        visible: !root.split
         width: Math.min(parent.width, parent.width * root.s); height: parent.height * root.s
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom; anchors.bottomMargin: prefs.touchOffset
         columns: 4; rowSpacing: 8; columnSpacing: 8
-        Pad { icon: "hold"; label: "H"; tip: qsTr("暫存"); bits: 128 }
-        Pad { icon: "rotate_ccw"; label: "↺"; tip: qsTr("逆時針旋轉"); bits: 32 }
-        Pad { icon: "rotate_cw"; label: "↻"; tip: qsTr("順時針旋轉"); bits: 16 }
-        Pad { icon: "hard_drop"; label: "⤓"; tip: qsTr("硬降"); bits: 8; guarded: true }
-        Pad { icon: "move_left"; label: "←"; tip: qsTr("左移"); bits: 1 }
-        Pad { icon: "soft_drop"; label: "↓"; tip: qsTr("軟降"); bits: 4 }
-        Pad { icon: "move_right"; label: "→"; tip: qsTr("右移"); bits: 2 }
-        Pad { icon: "rotate_180"; label: "180°"; tip: qsTr("旋轉 180°"); bits: 64 }
+        Repeater { model: root.split ? [] : root.pads; delegate: PadFor {} }
+    }
+    // left hand: move / soft drop / hold; right hand: rotations / hard drop
+    readonly property real clusterW: Math.min(root.sideWidth, 280 * root.s)
+    readonly property real clusterH: Math.min(root.height, root.clusterW * 0.85)
+    GridLayout {
+        visible: root.split
+        width: root.clusterW; height: root.clusterH
+        anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.bottomMargin: prefs.touchOffset
+        columns: 2; rowSpacing: 8; columnSpacing: 8
+        Repeater { model: root.split ? [root.pads[0], root.pads[5], root.pads[4], root.pads[6]] : []; delegate: PadFor {} }
+    }
+    GridLayout {
+        visible: root.split
+        width: root.clusterW; height: root.clusterH
+        anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.bottomMargin: prefs.touchOffset
+        columns: 2; rowSpacing: 8; columnSpacing: 8
+        Repeater { model: root.split ? [root.pads[1], root.pads[2], root.pads[7], root.pads[3]] : []; delegate: PadFor {} }
     }
 }

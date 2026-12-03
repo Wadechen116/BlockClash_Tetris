@@ -12,7 +12,8 @@ ApplicationWindow {
     title: Theme.appName
     color: Theme.bg
 
-    readonly property bool mobile: Qt.platform.os === "android" || Qt.platform.os === "ios"
+    // --mobile=1: desktop captures of the phone layout only
+    readonly property bool mobile: Qt.platform.os === "android" || Qt.platform.os === "ios" || argValue("mobile") !== ""
     readonly property bool portrait: height > width
     property bool showTouch: mobile || prefs.forceTouch || argValue("forcetouch") !== ""
     // colorblind mode overrides any equipped shop theme
