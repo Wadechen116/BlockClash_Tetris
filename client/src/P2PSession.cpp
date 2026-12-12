@@ -91,7 +91,10 @@ void P2PSession::fail(const QString& msg) {
 // unreachable connect is retried inside the window. One errorOccurred handler decides retry vs fail,
 // so the outcome does not depend on slot connection order.
 bool P2PSession::retryJoin(QAbstractSocket::SocketError e) {
-    if (isHost_ || state_ != Connecting || retryWindowMs_ <= 0 || !retrySince_.isValid() || retrySince_.elapsed() > retryWindowMs_) return false;
+    // Connecting, or Handshaking with nothing ever received: on macOS a refused loopback connect can
+    // report connected() first and then NetworkError "Connection refused" (CI run 48982829059).
+    const bool noPeerYet = state_ == Connecting || (state_ == Handshaking && peerHello_.isEmpty());
+    if (isHost_ || !noPeerYet || retryWindowMs_ <= 0 || !retrySince_.isValid() || retrySince_.elapsed() > retryWindowMs_) return false;
     if (e != QAbstractSocket::ConnectionRefusedError && e != QAbstractSocket::SocketTimeoutError && e != QAbstractSocket::NetworkError) return false;
     sock_->disconnect(this); sock_->abort(); sock_->deleteLater(); sock_ = nullptr; watchdog_.stop();
     setState(Connecting, tr("等待對手準備（%1 秒）…").arg((retryWindowMs_ - retrySince_.elapsed()) / 1000));
@@ -192,7 +195,7 @@ void P2PSession::adopt(QTcpSocket* s) {
     connect(s, &QTcpSocket::errorOccurred, this, [this, s](QAbstractSocket::SocketError e) {
         if (s != sock_ || e == QAbstractSocket::RemoteHostClosedError || state_ == Ended) return;
         if (retryJoin(e)) return;
-        fail(tr("連線錯誤：%1（%2）").arg(s->errorString()).arg(int(e)));
+        fail(tr("連線錯誤：%1（%2，狀態 %3）").arg(s->errorString()).arg(int(e)).arg(int(state_)));
     });
 }
 

@@ -155,7 +155,7 @@ jobs:
         if: failure()
         run: |
           test -f "$RUNNER_TEMP/ci.log" || exit 0
-          grep -nE -A4 "error:|Error:|FAIL!|[Ff]ailed|warning:" "$RUNNER_TEMP/ci.log" | grep -v '^--$' | head -60 | while IFS= read -r l; do
+          grep -nE -A4 "error:|Error:|FAIL!|[Ff]ailed|warning:" "$RUNNER_TEMP/ci.log" | grep -v '^--$' | head -150 | while IFS= read -r l; do
             echo "::error title=ci log::${l:0:900}"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -201,7 +201,7 @@ jobs:
         if: failure()
         run: |
           test -f "$RUNNER_TEMP/ci.log" || exit 0
-          grep -nE -A4 "error:|Error:|FAIL!|[Ff]ailed|warning:" "$RUNNER_TEMP/ci.log" | grep -v '^--$' | head -60 | while IFS= read -r l; do
+          grep -nE -A4 "error:|Error:|FAIL!|[Ff]ailed|warning:" "$RUNNER_TEMP/ci.log" | grep -v '^--$' | head -150 | while IFS= read -r l; do
             echo "::error title=ci log::${l:0:900}"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -244,6 +244,8 @@ jobs:
           "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build-ios -G Xcode
           -DQT_HOST_PATH="$QT_HOST_PATH"
           -DBC_BUILD_CLIENT=ON -DBC_BUILD_SERVER=OFF -DBC_BUILD_TESTS=OFF -DBC_WERROR=ON
+      # Keep compiling after the first failing file so one run lists every iOS-only diagnostic.
+      - run: defaults write com.apple.dt.Xcode IDEBuildingContinueBuildingAfterErrors -bool YES
       - name: Build (no code signing)
         shell: bash -o pipefail {0}
         run: >
@@ -261,7 +263,7 @@ jobs:
         if: failure()
         run: |
           test -f "$RUNNER_TEMP/ci.log" || exit 0
-          grep -nE -A4 "error:|Error:|FAIL!|[Ff]ailed|warning:" "$RUNNER_TEMP/ci.log" | grep -v '^--$' | head -60 | while IFS= read -r l; do
+          grep -nE -A4 "error:|Error:|FAIL!|[Ff]ailed|warning:" "$RUNNER_TEMP/ci.log" | grep -v '^--$' | head -150 | while IFS= read -r l; do
             echo "::error title=ci log::${l:0:900}"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -187,7 +187,7 @@ bool jsonHasDuplicateKeys(const QByteArray& j) {
     // raw comparison of their source bytes plus decoded form via QJsonDocument for escapes.
     struct Frame { bool object; QSet<QString> keys; bool expectKey; };
     QList<Frame> st;
-    int i = 0; const int n = j.size();
+    int i = 0; const int n = int(j.size());   // callers cap input far below INT_MAX
     auto readString = [&](QString* outS) -> bool {
         const int start = i; ++i;
         while (i < n && j[i] != '"') { if (j[i] == '\\') ++i; ++i; }
@@ -252,7 +252,7 @@ Keyring TicketVerifier::builtinKeyring() { return parseKeyring(QString::fromLati
 Keyring TicketVerifier::parseKeyring(const QString& spec) {
     Keyring k;
     for (const QString& e : spec.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
-        const int eq = e.indexOf(QLatin1Char('='));
+        const qsizetype eq = e.indexOf(QLatin1Char('='));
         if (eq <= 0) continue;
         auto pk = unb64u(e.mid(eq + 1).trimmed(), 32);
         if (pk) k.insert(e.left(eq).trimmed(), *pk);
