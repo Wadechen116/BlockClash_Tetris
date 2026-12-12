@@ -90,8 +90,10 @@ void probeTlsPair(const TlsMaterial& m, int timeoutMs, QObject* context, std::fu
         p->report(false, QStringLiteral("probe: cannot listen on loopback: ") + p->srv.errorString());
         return;
     }
-    QObject::connect(&p->srv, &QSslServer::errorOccurred, p, [p](QSslSocket*, QAbstractSocket::SocketError) {
-        p->report(false, QStringLiteral("probe: server-side handshake failed (key does not match certificate?)"));
+    QObject::connect(&p->srv, &QSslServer::errorOccurred, p, [p](QSslSocket* s, QAbstractSocket::SocketError e) {
+        // keep the cause: a mismatched key and a TLS backend failure (e.g. macOS keychain import) look alike
+        p->report(false, QStringLiteral("probe: server-side handshake failed (key does not match certificate?) [error %1: %2; backend %3]")
+                             .arg(int(e)).arg(s ? s->errorString() : QString()).arg(QSslSocket::activeBackend()));
     });
     QObject::connect(&p->srv, &QSslServer::sslErrors, p, [p](QSslSocket*, const QList<QSslError>& errs) {
         p->report(false, QStringLiteral("probe: ") + (errs.isEmpty() ? QString() : errs.first().errorString()));
