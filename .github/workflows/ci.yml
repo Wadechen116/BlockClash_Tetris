@@ -148,7 +148,16 @@ jobs:
           -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT"
           -DBC_BUILD_CLIENT=ON -DBC_BUILD_SERVER=OFF -DBC_BUILD_TESTS=OFF -DBC_WERROR=ON
       - name: Build APK
-        run: cmake --build build-android --target apk
+        run: |
+          set -o pipefail
+          cmake --build build-android --target apk 2>&1 | tee "$RUNNER_TEMP/ci.log"
+      - name: Surface failures as annotations (logs need auth; annotations are public)
+        if: failure()
+        run: |
+          test -f "$RUNNER_TEMP/ci.log" || exit 0
+          grep -nE "error|Error|FAIL|failed|Failed|\*\*\*" "$RUNNER_TEMP/ci.log" | grep -v "^.*-Werror" | head -40 | while IFS= read -r l; do
+            echo "::error title=ci log::${l:0:900}"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: BlockClash-android-arm64-v8a-debug-unsigned
@@ -180,12 +189,21 @@ jobs:
       - name: Test
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ctest --test-dir build --output-on-failure
+        run: |
+          set -o pipefail
+          ctest --test-dir build --output-on-failure 2>&1 | tee "$RUNNER_TEMP/ci.log"
       - name: Package unsigned .app (macdeployqt -> .dmg)
         run: |
           app="$(find build -name 'BlockClash.app' -maxdepth 3 -type d | head -1)"
           test -n "$app"
           "$QT_ROOT_DIR/bin/macdeployqt" "$app" -qmldir=client/qml -dmg
+      - name: Surface failures as annotations (logs need auth; annotations are public)
+        if: failure()
+        run: |
+          test -f "$RUNNER_TEMP/ci.log" || exit 0
+          grep -nE "error|Error|FAIL|failed|Failed|\*\*\*" "$RUNNER_TEMP/ci.log" | grep -v "^.*-Werror" | head -40 | while IFS= read -r l; do
+            echo "::error title=ci log::${l:0:900}"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: BlockClash-macos-unsigned
@@ -227,16 +245,25 @@ jobs:
           -DQT_HOST_PATH="$QT_HOST_PATH"
           -DBC_BUILD_CLIENT=ON -DBC_BUILD_SERVER=OFF -DBC_BUILD_TESTS=OFF -DBC_WERROR=ON
       - name: Build (no code signing)
+        shell: bash -o pipefail {0}
         run: >
           cmake --build build-ios --config Release --target BlockClash --
           -sdk iphoneos -destination generic/platform=iOS
           CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          2>&1 | tee "$RUNNER_TEMP/ci.log"
       # Unsigned .app zipped for inspection only; it cannot be installed on a device until signed (I-1).
       - name: Collect .app
         run: |
           app="$(find build-ios -path '*Release-iphoneos/BlockClash.app' -type d | head -1)"
           test -n "$app"
           ditto -c -k --keepParent "$app" BlockClash-ios-unsigned.zip
+      - name: Surface failures as annotations (logs need auth; annotations are public)
+        if: failure()
+        run: |
+          test -f "$RUNNER_TEMP/ci.log" || exit 0
+          grep -nE "error|Error|FAIL|failed|Failed|\*\*\*" "$RUNNER_TEMP/ci.log" | grep -v "^.*-Werror" | head -40 | while IFS= read -r l; do
+            echo "::error title=ci log::${l:0:900}"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: BlockClash-ios-arm64-unsigned
