@@ -2,7 +2,7 @@
 
 | ID | 項目 | 擁有者 | 狀態 |
 |---|---|---|---|
-| I-1 | macOS/iOS 需 Mac 主機才能建置與簽章 | deploy | 開放 |
+| I-1 | macOS/iOS 建置：已改由 GitHub Actions macos-15 runner 建置，不需 Mac 主機。iOS arm64 編譯全綠（commit 4ec2788 起）；clang 全平台開 `-Wshorten-64-to-32`（iOS Xcode 建置原本獨有，曾逐檔失敗）。Development 簽章 .ipa 流程已寫入 CI（`docs/ios-signing.md`），待使用者在 Apple Developer 建立憑證／描述檔並設定 GitHub secrets 後實測；安裝方式未定（無 Mac） | deploy | 部分解決 |
 | I-2 | core 尚未在 MSVC/clang 驗證跨平台雜湊 | core | 開放 |
 | I-3 | core 規則參數（180 踢牆、重力表、連擊表、分數加成）待使用者確認 | core | 開放 |
 | I-4 | 真實金流收據驗證需各商店開發者帳號 | server | 開放 |
@@ -38,3 +38,4 @@
 | I-33 | server：線上道具預留 worker 端（`item-reservations`，預設關）已對齊 Codex 定版契約（sha256 c264ddeb…）。證據：C++ HttpNestClient＋ReservationManager 對真 NestJS（ab-smoke，記憶體 SQL 模型）4/4 通過；backend PostgreSQL 套件在 CI 真 PG 16 通過（commit 2ad708e）。仍開放：原生 worker 對「真 Nest＋真 PG」同時連線的端對端（目前兩段分別驗證）、正式部署設定 | server+backend | 開放 |
 | I-35 | server+client：P2P 配對從未向後端登記（`/internal/v1/p2p/matches/register`）且未攜帶工作階段公鑰，正式環境票證道具無法使用。已解決：`p2p_offer/join` 帶 `sessionPubKey`（嚴格 raw32 base64url），伺服器以已驗證帳號非同步登記、成功後才送附 `matchId/p2pCode/expiresAt` 的 `p2p_peer`；登記代碼為獨立 16 字元亂數（不與可重用的房間代碼衝突）；409 code_conflict 換碼重試、結果不明（5xx／429／逾時）以相同內容退避重送（遵守 Retry-After，共 3 次）後才回 `p2p_unavailable retryable`、離線以 (pendingId, attempt) 防晚到回應。證據：tst_server_integration 12 項 P2P 測試（成功、衝突重試／用盡、503／傳輸失敗後成功（同內容）、重送用盡、Retry-After 延遲、退避中斷線、房主／客端登記中離線、舊模式、逾時）全過；tst_server_units `p2pRegisterConfigAndKeys`、`mockP2pRegisterContract`；bc_protocol `p2pRegistrationFields`、bc_client `netP2pRegistration`；ct.bat 10/10、build_win.bat 11/11 BUILD_OK。2026-12-03 用戶端 UI 補完：`P2PTicketFlow` 配對後選道具（20 秒，預設上次配置）→ 申請票證（空配置也申請；可重試錯誤以相同 requestId 重送）→ 取得票證才連線，雙方必須都有票證；結果不明時鎖定配置、只以同一 requestId 重送；取消／新配對中止進行中請求並丟棄過期回應；`session_key_required`／`bad_session_key`／`p2p_unavailable` 有明確訊息（證據：bc_client `p2pTicketFlowPure`、`p2pTicketFlowMockNest`、`p2pRequireTicketsRejectsTicketlessPeer`、`p2pJoinerRetriesUntilHostListens`；build_win.bat 11/11 BUILD_OK）。剩餘：真後端端對端仍由 opt-in tst_p2p_live_e2e 以 HttpNestClient::p2pRegister 直接登記（未經 WebSocket 伺服器） | server+client | 已解決 |
 | I-34 | server：P2P 驗證器租約 worker 端（`p2p-verify-lease`，預設關）已對齊定版契約（sha256 735e30ef…）。證據：真 Nest HTTP 負向流程通過；PG 租約套件在 CI 真 PG 通過（曾抓到 `inconsistent types deduced for parameter $2`，已於 p2p.service.ts 以 ::varchar 修正）。仍開放：正向 P2P 重播端對端（需完整簽章票證／inputLog artifact） | server+backend | 開放 |
+| I-36 | server（僅 macOS）：Qt 在 macOS 找不到 OpenSSL 時改用 SecureTransport 後端，伺服器端無法使用 EC 金鑰憑證：`SecPKCS12Import failed: -26275`（errSecDecode）。證據：diag/tls-macos 分支單獨跑 `tlsHotReload` 40 次 0 過（run 49005751616），RSA 憑證正常。附帶缺陷：probe 失敗後該憑證內容被記為已拒絕，之後同內容事件不再重試。未解釋：完整測試套件中曾兩次通過。正式伺服器跑 Linux／OpenSSL 不受影響；macOS CI job 暫設 `continue-on-error`（使用者決定先排除 macOS） | server | 開放 |

@@ -37,6 +37,24 @@ if(BC_BUILD_CLIENT AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/client/CMakeLists.txt)
     set_source_files_properties(${_bc_srcs} TARGET_DIRECTORY BlockClash PROPERTIES COMPILE_OPTIONS -Wno-error)
     message(STATUS "BlockClash: ${_bc_n} qmlcachegen sources built without -Werror")
   endif()
+  # iOS development signing (CI passes these from the provisioning profile; docs/ios-signing.md).
+  # Set as target properties here: Xcode attributes and Info.plist are resolved at generate time.
+  set(BC_IOS_BUNDLE_ID "" CACHE STRING "iOS bundle identifier (empty: unsigned build)")
+  set(BC_IOS_TEAM_ID "" CACHE STRING "Apple Developer team ID")
+  set(BC_IOS_PROFILE "" CACHE STRING "Provisioning profile name")
+  if(IOS AND TARGET BlockClash AND BC_IOS_BUNDLE_ID)
+    if(NOT BC_IOS_TEAM_ID OR NOT BC_IOS_PROFILE)
+      message(FATAL_ERROR "BC_IOS_BUNDLE_ID needs BC_IOS_TEAM_ID and BC_IOS_PROFILE")
+    endif()
+    set_target_properties(BlockClash PROPERTIES
+      MACOSX_BUNDLE_GUI_IDENTIFIER "${BC_IOS_BUNDLE_ID}"
+      XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${BC_IOS_BUNDLE_ID}"
+      XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${BC_IOS_TEAM_ID}"
+      XCODE_ATTRIBUTE_CODE_SIGN_STYLE Manual
+      XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "Apple Development"
+      XCODE_ATTRIBUTE_PROVISIONING_PROFILE_SPECIFIER "${BC_IOS_PROFILE}")
+    message(STATUS "BlockClash iOS: signing ${BC_IOS_BUNDLE_ID} (team ${BC_IOS_TEAM_ID}, profile ${BC_IOS_PROFILE})")
+  endif()
 endif()
 if(BC_BUILD_SERVER AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/server/CMakeLists.txt)
   add_subdirectory(server)
