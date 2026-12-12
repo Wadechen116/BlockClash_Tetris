@@ -865,7 +865,7 @@ private slots:
         P2PSession host, join; join.setConnectRetryWindowMs(15000);
         join.join("127.0.0.1", port);
         QTest::qWait(800);
-        QVERIFY(join.state() != int(P2PSession::Error));   // refused connect is retried, not fatal
+        QVERIFY2(join.state() != int(P2PSession::Error), qPrintable(join.statusText()));   // refused connect is retried, not fatal
         QVERIFY(host.host(port));
         QTRY_COMPARE_WITH_TIMEOUT(join.state(), int(P2PSession::Running), 15000);
     }

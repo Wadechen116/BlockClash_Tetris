@@ -155,7 +155,7 @@ jobs:
         if: failure()
         run: |
           test -f "$RUNNER_TEMP/ci.log" || exit 0
-          grep -nE "error|Error|FAIL|failed|Failed|\*\*\*" "$RUNNER_TEMP/ci.log" | grep -v "^.*-Werror" | head -40 | while IFS= read -r l; do
+          grep -nE -A4 "error:|Error:|FAIL!|[Ff]ailed|warning:" "$RUNNER_TEMP/ci.log" | grep -v '^--$' | head -60 | while IFS= read -r l; do
             echo "::error title=ci log::${l:0:900}"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -201,7 +201,7 @@ jobs:
         if: failure()
         run: |
           test -f "$RUNNER_TEMP/ci.log" || exit 0
-          grep -nE "error|Error|FAIL|failed|Failed|\*\*\*" "$RUNNER_TEMP/ci.log" | grep -v "^.*-Werror" | head -40 | while IFS= read -r l; do
+          grep -nE -A4 "error:|Error:|FAIL!|[Ff]ailed|warning:" "$RUNNER_TEMP/ci.log" | grep -v '^--$' | head -60 | while IFS= read -r l; do
             echo "::error title=ci log::${l:0:900}"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -261,7 +261,7 @@ jobs:
         if: failure()
         run: |
           test -f "$RUNNER_TEMP/ci.log" || exit 0
-          grep -nE "error|Error|FAIL|failed|Failed|\*\*\*" "$RUNNER_TEMP/ci.log" | grep -v "^.*-Werror" | head -40 | while IFS= read -r l; do
+          grep -nE -A4 "error:|Error:|FAIL!|[Ff]ailed|warning:" "$RUNNER_TEMP/ci.log" | grep -v '^--$' | head -60 | while IFS= read -r l; do
             echo "::error title=ci log::${l:0:900}"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
