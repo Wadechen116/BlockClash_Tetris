@@ -157,7 +157,7 @@ jobs:
 
   macos:
     name: macOS clang (client + server + tests, unsigned)
-    runs-on: macos-14
+    runs-on: macos-15   # macos-14 image retired (run 48976415849: "not supported")
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -194,7 +194,7 @@ jobs:
 
   ios:
     name: iOS arm64 (device build, unsigned, build only)
-    runs-on: macos-14
+    runs-on: macos-15   # macos-14 image retired (run 48976415849: "not supported")
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
