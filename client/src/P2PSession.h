@@ -127,6 +127,7 @@ private:
     void setState(State s, const QString& text);
     void resetConnection();
     void adopt(QTcpSocket* s);
+    bool retryJoin(QAbstractSocket::SocketError e);
     void sendHello();
     void onBytes(const QByteArray& data);
     void handleHello(const QByteArray& raw);

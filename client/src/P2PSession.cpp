@@ -87,6 +87,18 @@ void P2PSession::fail(const QString& msg) {
     emit failed(msg);
 }
 
+// Joiner only: the host may still be choosing items / requesting its ticket, so a refused or
+// unreachable connect is retried inside the window. One errorOccurred handler decides retry vs fail,
+// so the outcome does not depend on slot connection order.
+bool P2PSession::retryJoin(QAbstractSocket::SocketError e) {
+    if (isHost_ || state_ != Connecting || retryWindowMs_ <= 0 || !retrySince_.isValid() || retrySince_.elapsed() > retryWindowMs_) return false;
+    if (e != QAbstractSocket::ConnectionRefusedError && e != QAbstractSocket::SocketTimeoutError && e != QAbstractSocket::NetworkError) return false;
+    sock_->disconnect(this); sock_->abort(); sock_->deleteLater(); sock_ = nullptr; watchdog_.stop();
+    setState(Connecting, tr("等待對手準備（%1 秒）…").arg((retryWindowMs_ - retrySince_.elapsed()) / 1000));
+    QTimer::singleShot(500, this, [this] { if (state_ == Connecting && !sock_) join(joinAddr_, joinPort_); });
+    return true;
+}
+
 void P2PSession::resetConnection() {
     watchdog_.stop();
     if (sock_) {
@@ -127,15 +139,7 @@ void P2PSession::join(const QString& addr, int port) {
     if (!retrySince_.isValid() || joinAddr_ != addr.trimmed() || joinPort_ != port) retrySince_.start();
     joinAddr_ = addr.trimmed(); joinPort_ = port;
     auto* s = new QTcpSocket(this);
-    // the host may still be choosing items / requesting its ticket: retry refused connects in the window
-    connect(s, &QTcpSocket::errorOccurred, this, [this, s](QAbstractSocket::SocketError e) {
-        if (s != sock_ || state_ != Connecting || retryWindowMs_ <= 0 || retrySince_.elapsed() > retryWindowMs_) return;
-        if (e != QAbstractSocket::ConnectionRefusedError && e != QAbstractSocket::SocketTimeoutError && e != QAbstractSocket::NetworkError) return;
-        sock_->disconnect(this); sock_->abort(); sock_->deleteLater(); sock_ = nullptr; watchdog_.stop();
-        setState(Connecting, tr("等待對手準備（%1 秒）…").arg((retryWindowMs_ - retrySince_.elapsed()) / 1000));
-        QTimer::singleShot(500, this, [this] { if (state_ == Connecting && !sock_) join(joinAddr_, joinPort_); });
-    }, Qt::DirectConnection);   // before adopt(): runs ahead of its fail() handler
-    adopt(s);
+    adopt(s);   // its errorOccurred handler asks retryJoin() first
     setState(Connecting, tr("連線到 %1:%2…").arg(addr).arg(port));
     connect(s, &QTcpSocket::connected, this, [this] {
         setState(Handshaking, tr("已連線，握手中…"));
@@ -159,7 +163,7 @@ bool P2PSession::startFromSignalStr(const QString& addr, int port, const QString
 }
 void P2PSession::joinHostPort(const QString& hp) {
     const QString t = hp.trimmed();
-    const int i = t.lastIndexOf(QLatin1Char(':'));
+    const qsizetype i = t.lastIndexOf(QLatin1Char(':'));
     bool ok = false;
     const int port = i > 0 ? t.mid(i + 1).toInt(&ok) : 0;
     if (!ok) { fail(tr("請輸入 IP:埠，例如 192.168.1.5:7651")); return; }
@@ -187,7 +191,8 @@ void P2PSession::adopt(QTcpSocket* s) {
     });
     connect(s, &QTcpSocket::errorOccurred, this, [this, s](QAbstractSocket::SocketError e) {
         if (s != sock_ || e == QAbstractSocket::RemoteHostClosedError || state_ == Ended) return;
-        fail(tr("連線錯誤：%1").arg(s->errorString()));
+        if (retryJoin(e)) return;
+        fail(tr("連線錯誤：%1（%2）").arg(s->errorString()).arg(int(e)));
     });
 }
 
