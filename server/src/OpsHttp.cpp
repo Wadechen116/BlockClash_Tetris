@@ -39,7 +39,7 @@ OpsHttpServer::OpsHttpServer(Handler h, qint64 maxBodyBytes, QObject* parent)
             connect(s, &QTcpSocket::readyRead, s, [this, s, respond]() {
                 if (s->property("done").toBool()) { s->readAll(); return; }
                 QByteArray buf = s->property("buf").toByteArray() + s->readAll();
-                const int hdrEnd = buf.indexOf("\r\n\r\n");
+                const qsizetype hdrEnd = buf.indexOf("\r\n\r\n");
                 if (hdrEnd < 0) {
                     if (buf.size() > 16384) { s->setProperty("done", true); respond({400, "text/plain", "bad request\n"}); }
                     else s->setProperty("buf", buf);
@@ -51,10 +51,10 @@ OpsHttpServer::OpsHttpServer(Handler h, qint64 maxBodyBytes, QObject* parent)
                 if (rl.size() != 3 || !rl[2].startsWith("HTTP/1.")) { s->setProperty("done", true); respond({400, "text/plain", "bad request\n"}); return; }
                 req.method = rl[0];
                 req.path = rl[1];
-                const int q = req.path.indexOf('?');
+                const qsizetype q = req.path.indexOf('?');
                 if (q >= 0) req.path.truncate(q);
                 for (int i = 1; i < lines.size(); ++i) {
-                    const int c = lines[i].indexOf(':');
+                    const qsizetype c = lines[i].indexOf(':');
                     if (c > 0) req.headers[lines[i].left(c).trimmed().toLower()] = lines[i].mid(c + 1).trimmed();
                 }
                 bool ok = true;

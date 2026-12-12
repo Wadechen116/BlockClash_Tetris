@@ -143,7 +143,7 @@ bool parseIssuerKeys(const QString& spec, std::map<QString, QByteArray>* out) {
     static const QRegularExpression b64uRe(QStringLiteral("^[A-Za-z0-9_-]{43}$"));
     out->clear();
     for (const QString& part : spec.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
-        const int eq = part.indexOf(QLatin1Char('='));
+        const qsizetype eq = part.indexOf(QLatin1Char('='));
         if (eq <= 0) return false;
         const QString kid = part.left(eq).trimmed(), key = part.mid(eq + 1).trimmed();
         if (!kidRe.match(kid).hasMatch() || !b64uRe.match(key).hasMatch() || out->count(kid)) return false;
@@ -213,7 +213,7 @@ bool Config::load(const QStringList& args, const QProcessEnvironment& env, Confi
         a = a.mid(2);
         QString key = a, value;
         bool hasValue = false;
-        const int eq = a.indexOf(QLatin1Char('='));
+        const qsizetype eq = a.indexOf(QLatin1Char('='));
         if (eq >= 0) { key = a.left(eq); value = a.mid(eq + 1); hasValue = true; }
         const bool isFlag = key == QLatin1String("dev") || key == QLatin1String("nest-mock") ||
                             key == QLatin1String("item-reservations") || key == QLatin1String("p2p-verify-lease") ||

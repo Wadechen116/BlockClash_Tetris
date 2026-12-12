@@ -13,6 +13,10 @@ if(BC_WERROR)
     add_compile_options(-Werror)
   endif()
 endif()
+# Xcode (iOS) builds turn on -Wshorten-64-to-32 and gcc has no such warning: enable it for every clang
+# C++ build (macOS, Android, iOS) so a qsizetype -> int narrowing fails early on all clang CI jobs,
+# not only on iOS one file at a time. See docs/ISSUES.md I-1.
+add_compile_options($<$<COMPILE_LANG_AND_ID:CXX,Clang,AppleClang>:-Wshorten-64-to-32>)
 enable_testing()
 add_subdirectory(core)
 if(BC_BUILD_CLIENT OR BC_BUILD_SERVER)
@@ -20,6 +24,19 @@ if(BC_BUILD_CLIENT OR BC_BUILD_SERVER)
 endif()
 if(BC_BUILD_CLIENT AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/client/CMakeLists.txt)
   add_subdirectory(client)
+  # qmlcachegen output is Qt's generated C++, not ours: keep its warnings visible but never fatal.
+  # Qt 6.5.1 emits `int retrieved = <QString>.length();` for Icon.qml (-Wshorten-64-to-32, CI iOS run
+  # 48990510501). Qt 6.5 compiles these files inside the BlockClash target (no separate _qmlcache target).
+  if(BC_WERROR AND NOT MSVC AND TARGET BlockClash)
+    get_target_property(_bc_srcs BlockClash SOURCES)
+    list(FILTER _bc_srcs INCLUDE REGEX "/\\.rcc/qmlcache/.*_qml\\.cpp$")
+    list(LENGTH _bc_srcs _bc_n)
+    if(_bc_n EQUAL 0)
+      message(FATAL_ERROR "no qmlcachegen sources found on BlockClash: the -Wno-error scoping below needs updating")
+    endif()
+    set_source_files_properties(${_bc_srcs} TARGET_DIRECTORY BlockClash PROPERTIES COMPILE_OPTIONS -Wno-error)
+    message(STATUS "BlockClash: ${_bc_n} qmlcachegen sources built without -Werror")
+  endif()
 endif()
 if(BC_BUILD_SERVER AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/server/CMakeLists.txt)
   add_subdirectory(server)

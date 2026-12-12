@@ -35,7 +35,7 @@ public:
                 auto buf = std::make_shared<QByteArray>();
                 connect(s, &QTcpSocket::readyRead, this, [this, s, buf]() {
                     *buf += s->readAll();
-                    const int he = buf->indexOf("\r\n\r\n");
+                    const qsizetype he = buf->indexOf("\r\n\r\n");
                     if (he < 0) return;
                     Req r;
                     const QList<QByteArray> lines = buf->left(he).split('\n');
@@ -43,7 +43,7 @@ public:
                     r.method = first.value(0);
                     r.path = first.value(1);
                     for (int i = 1; i < lines.size(); ++i) {
-                        const int c = lines[i].indexOf(':');
+                        const qsizetype c = lines[i].indexOf(':');
                         if (c > 0) r.headers[lines[i].left(c).trimmed().toLower()] = lines[i].mid(c + 1).trimmed();
                     }
                     const int len = r.headers.count("content-length") ? r.headers["content-length"].toInt() : 0;

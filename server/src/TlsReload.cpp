@@ -144,6 +144,8 @@ void TlsReloader::start() {
     if (poll_->interval() > 0) poll_->start();
 }
 
+QStringList TlsReloader::watchedPaths() const { return watcher_->files() + watcher_->directories(); }
+
 void TlsReloader::rewatch() {
     // Atomic replacement (write temp + rename) drops the old inode from the watch list: re-add
     // the files every time, and watch the directories so a re-created file is noticed.

@@ -1222,7 +1222,10 @@ private slots:
 
         // 4. good pair, picked up by the watcher/poll without any trigger
         install("test_only_reload_cert.pem", "test_only_reload_key.pem");
-        QTRY_COMPARE_WITH_TIMEOUT(r->reloads(), quint64(1), 8000);
+        QTRY_VERIFY2_WITH_TIMEOUT(r->reloads() == 1,
+                                  qPrintable(QStringLiteral("reloads=%1 failures=%2 lastError=%3 watched=%4")
+                                                 .arg(r->reloads()).arg(r->failures()).arg(r->lastError())
+                                                 .arg(r->watchedPaths().join(QLatin1Char(',')))), 8000);
         QCOMPARE(r->failures(), quint64(3));
         QCOMPARE(peerOfNewConnection(), newLeaf);
         // the established session keeps its certificate and keeps working

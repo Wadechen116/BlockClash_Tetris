@@ -56,7 +56,16 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: |
           $env:PATH = "$env:IQTA_TOOLS\mingw1310_64\bin;$env:IQTA_TOOLS\OpenSSLv3\Win_x64\bin;$env:QT_ROOT_DIR\bin;$env:PATH"
-          ctest --test-dir build --output-on-failure
+          ctest --test-dir build --output-on-failure 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\ci.log"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Surface failures as annotations (logs need auth; annotations are public)
+        if: failure()
+        shell: bash
+        run: |
+          test -f "$RUNNER_TEMP/ci.log" || exit 0
+          grep -nE -A4 "error:|Error:|FAIL!|[Ff]ailed|warning:" "$RUNNER_TEMP/ci.log" | grep -v '^--$' | head -150 | while IFS= read -r l; do
+            echo "::error title=ci log::${l:0:900}"
+          done
 
   linux:
     name: Linux gcc (client + server + tests)

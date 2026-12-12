@@ -32,8 +32,8 @@ struct MockNest : QObject {
         QObject::connect(&srv, &QTcpServer::newConnection, this, [this] {
             while (QTcpSocket* s = srv.nextPendingConnection()) QObject::connect(s, &QTcpSocket::readyRead, this, [this, s] {
                 QByteArray& b = buf[s]; b += s->readAll();
-                const int he = b.indexOf("\r\n\r\n"); if (he < 0) return;
-                const QByteArray head = b.left(he).toLower(); const int cl = head.indexOf("content-length:");
+                const qsizetype he = b.indexOf("\r\n\r\n"); if (he < 0) return;
+                const QByteArray head = b.left(he).toLower(); const qsizetype cl = head.indexOf("content-length:");
                 const int len = cl < 0 ? 0 : head.mid(cl + 15, head.indexOf("\r\n", cl) < 0 ? -1 : head.indexOf("\r\n", cl) - cl - 15).trimmed().toInt();
                 if (b.size() < he + 4 + len) return;
                 const QJsonObject req = QJsonDocument::fromJson(b.mid(he + 4, len)).object(); bodies << req; b.clear();
@@ -807,7 +807,7 @@ private slots:
         for (int mode = 0; mode < 2; ++mode) {
             n.injectMessage(QStringLiteral(R"({"t":"p2p_peer","addr":"127.0.0.1","port":%2,"seed":"4242","host":true,"peerId":"bob","peerName":"B","matchId":"p2p-0123456789","p2pCode":"ABCDEFGH23456789","expiresAt":%1})").arg(exp).arg(lp));
             mock.delayMs = 800; mock.replies << qMakePair(200, QByteArray());
-            const int nb = mock.bodies.size();
+            const qsizetype nb = mock.bodies.size();
             flow.confirm(); QCOMPARE(flow.phase(), int(P2PTicketFlow::Requesting));
             QTRY_COMPARE(mock.bodies.size(), nb + 1);
             if (mode == 0) flow.cancel();
@@ -830,7 +830,7 @@ private slots:
         // 4) deadline auto-submits the current choice
         n.injectMessage(QStringLiteral(R"({"t":"p2p_peer","addr":"127.0.0.1","port":%2,"seed":"4242","host":true,"peerId":"bob","peerName":"B","matchId":"p2p-0123456789","p2pCode":"ABCDEFGH23456789","expiresAt":%1})").arg(exp).arg(lp));
         mock.replies << qMakePair(503, QByteArray());
-        const int before = mock.bodies.size();
+        const qsizetype before = mock.bodies.size();
         flow.setClockForTest(QDateTime::currentSecsSinceEpoch() + P2PTicketFlow::kChooseSecs + 1);
         QTRY_COMPARE(mock.bodies.size(), before + 1);
         flow.setClockForTest(0); flow.cancel();

@@ -17,6 +17,7 @@
 #include <QList>
 #include <QObject>
 #include <QSslCertificate>
+#include <QStringList>
 #include <QSslConfiguration>
 #include <QSslKey>
 #include <QString>
@@ -63,6 +64,7 @@ public:
     QString fingerprint() const { return current_.fingerprint(); }
     QDateTime notAfter() const { return current_.chain.isEmpty() ? QDateTime() : current_.chain.first().expiryDate(); }
     QString lastError() const { return lastError_; }
+    QStringList watchedPaths() const;   // diagnostics: what the file watcher currently holds
     std::function<QDateTime()> nowForTest;        // validity-window clock override
     int probeTimeoutMs = 5000;
 
