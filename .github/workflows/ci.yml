@@ -155,6 +155,94 @@ jobs:
           path: build-android/**/*.apk
           if-no-files-found: error
 
+  macos:
+    name: macOS clang (client + server + tests, unsigned)
+    runs-on: macos-14
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: brew install ninja
+      - uses: jurplel/install-qt-action@d325aaf2a8baeeda41ad0b5d39f84a6af9bcf005 # v4.3.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: mac
+          target: desktop
+          arch: clang_64
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
+          -DBC_BUILD_CLIENT=ON -DBC_BUILD_SERVER=ON -DBC_BUILD_TESTS=ON -DBC_WERROR=ON
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build --output-on-failure
+      - name: Package unsigned .app (macdeployqt -> .dmg)
+        run: |
+          app="$(find build -name 'BlockClash.app' -maxdepth 3 -type d | head -1)"
+          test -n "$app"
+          "$QT_ROOT_DIR/bin/macdeployqt" "$app" -qmldir=client/qml -dmg
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: BlockClash-macos-unsigned
+          path: build/**/BlockClash.dmg
+          if-no-files-found: error
+
+  ios:
+    name: iOS arm64 (device build, unsigned, build only)
+    runs-on: macos-14
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      # Host Qt (moc, qsb, lrelease) for cross-compiling, same pattern as the android job.
+      - name: Install host Qt
+        uses: jurplel/install-qt-action@d325aaf2a8baeeda41ad0b5d39f84a6af9bcf005 # v4.3.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: mac
+          target: desktop
+          arch: clang_64
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+          cache-key-prefix: qt-ios-host
+      - name: Remember host Qt
+        run: echo "QT_HOST_PATH=$QT_ROOT_DIR" >> "$GITHUB_ENV"
+      - name: Install iOS Qt
+        uses: jurplel/install-qt-action@d325aaf2a8baeeda41ad0b5d39f84a6af9bcf005 # v4.3.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: mac
+          target: ios
+          arch: ios
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+          cache-key-prefix: qt-ios-target
+      - name: Configure (Xcode generator)
+        run: >
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build-ios -G Xcode
+          -DQT_HOST_PATH="$QT_HOST_PATH"
+          -DBC_BUILD_CLIENT=ON -DBC_BUILD_SERVER=OFF -DBC_BUILD_TESTS=OFF -DBC_WERROR=ON
+      - name: Build (no code signing)
+        run: >
+          cmake --build build-ios --config Release --target BlockClash --
+          -sdk iphoneos -destination generic/platform=iOS
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+      # Unsigned .app zipped for inspection only; it cannot be installed on a device until signed (I-1).
+      - name: Collect .app
+        run: |
+          app="$(find build-ios -path '*Release-iphoneos/BlockClash.app' -type d | head -1)"
+          test -n "$app"
+          ditto -c -k --keepParent "$app" BlockClash-ios-unsigned.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: BlockClash-ios-arm64-unsigned
+          path: BlockClash-ios-unsigned.zip
+          if-no-files-found: error
+
   backend:
     name: Backend (Node + PostgreSQL)
     runs-on: ubuntu-24.04
